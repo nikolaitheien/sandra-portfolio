@@ -1,5 +1,5 @@
 import { mount } from "svelte";
-import AdminShell from "./AdminShell.svelte";
+import AdminShell from "./components/AdminShell.svelte";
 import { OPEN_ADMIN_LOGIN_EVENT } from "./events";
 
 interface MountOptions {

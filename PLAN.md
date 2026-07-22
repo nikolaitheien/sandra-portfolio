@@ -134,20 +134,20 @@ export type SiteContent = z.infer<typeof SiteContentSchema>;
 
 Per the owner's preference and the PC-only / infrequent-editing reality:
 
-- One **right-hand sidebar** overlay, shown only in admin mode. No inline `contentEditable`, no popovers.
+- One fixed **right-hand sidebar**, shown only in admin mode. On desktop it docks and pushes the public page into the remaining width, keeping the site navigation usable; closing it restores the full page width. On narrower screens it remains an overlay. No inline `contentEditable`, no popovers.
 - **This is the key architectural win: the public page HTML stays completely dumb** — no per-field editing wrappers, no client hooks baked into content. The sidebar is a single admin island that reads/writes the content doc via API. That keeps the islands clean and the public payload minimal.
-- The sidebar is a form organized by section: **Hero**, **About**, **Tracks** (list with reorder + per-track fields + audio/artwork upload), **Contact**.
+- The sidebar is a form organized by section: **Hero**, **About**, **Tracks** (add/remove, accessible reorder controls, and per-track fields), **Contact** (email and add/remove links). Track media keys are editable temporarily; proper R2 upload controls replace them in step 7.
 - **Optional nicety (no JS cost):** put `data-cms="hero.title"` attributes on rendered elements. Clicking an element in admin mode scrolls the sidebar to that field. The attributes are inert HTML and ship nothing extra to the public build.
 
 ### 4.2 Save / Preview / Publish flow
 
-- **Save** → `PATCH /api/content` writes the full (validated) doc to `content` row `state='draft'`. Debounce/save-on-blur; optionally autosave.
+- **Save** → authenticated `PATCH /api/content` writes the full validated document to `content` row `state='draft'`. Fields save on blur, with a manual **Save draft** fallback. Client saves are serialized and coalesced so an older request cannot overwrite a newer edit; the server repeats authoritative Zod validation.
 - **Preview is implicit**: because an authenticated session renders from `draft` with caching disabled, _the admin's normal view of the site IS the preview_. She navigates the real pages and sees her draft. No separate preview mode to build.
 - **Publish** → `POST /api/publish`:
   1. Copy `draft.doc` → `published.doc` in D1 (single transaction).
-  2. Purge the edge cache for the known routes (there are only a few).
+  2. Invalidate the edge cache for the known routes (there are only a few).
   3. Public visitors now get the new content on next request.
-- After a save, to reflect changes in her admin view, do a lightweight re-fetch of the current route (soft reload) — the SSR re-renders from `draft`. Since editing is infrequent, a quick reload-after-save is fine and keeps the public render logic untouched.
+- After a save, the topbar offers **Refresh preview**. Reloading lets SSR re-render the page from `draft`; autosave itself does not interrupt editing with a forced reload.
 
 ### 4.3 Cache strategy (free-tier friendly)
 
@@ -243,8 +243,9 @@ Cloudflare bindings come from `cloudflare:workers`, request metadata from `Astro
 Goal: public visitors download **no Svelte/admin UI code up front**. Only a tiny framework-free listener ships; the Svelte admin surface is fetched on demand.
 
 - `src/admin/loader.ts` is included once by `src/layouts/Layout.astro`. “Loader” is intentional: it only discovers initial auth state, listens for `Ctrl+Shift+D`, and dynamically imports the mount module.
-- `src/admin/mount.ts` is the Svelte boundary. It imports `mount` from Svelte and mounts `AdminShell.svelte` once. Keeping Svelte imports beyond the dynamic boundary prevents framework code from entering the initial public chunk.
-- `AdminShell.svelte` currently owns the single-field login dialog and a fixed admin bar showing **Admin mode**, **Viewing draft**, and **Log out**. The bar is also the natural future home for Save/Publish status and actions.
+- `src/admin/mount.ts` is the Svelte boundary. It imports `mount` from Svelte and mounts `components/AdminShell.svelte` once. Keeping Svelte imports beyond the dynamic boundary prevents framework code from entering the initial public chunk.
+- `admin/` is a feature folder. `components/AdminShell.svelte` coordinates auth and editor visibility; `AdminTopbar.svelte`, `AdminSidebar.svelte`, and `LoginDialog.svelte` own their UI; `components/forms/` contains one editor per content section; `api.ts` owns admin HTTP calls; and `validation.ts` turns the shared schema into admin-friendly errors.
+- The fixed admin bar shows save/error state, toggles the editor, refreshes the SSR preview after a save, and logs out. Publish controls join it in step 8.
 - When an authenticated user loads another MPA route, the server writes `data-admin-authenticated="true"` on the mount element. The loader immediately restores the admin shell; the browser can reuse the already-downloaded chunk.
 - In dev, the loader mounts the shell immediately (see §6). `import.meta.env.DEV` branches are eliminated from the production bundle.
 
@@ -286,7 +287,7 @@ if (container) {
 </script>
 ```
 
-At the current checkpoint, the public loader is roughly 1 KB gzip and the deferred Svelte admin chunk is roughly 15 KB gzip. Recheck build output as the sidebar grows. The future public result is **cassette-player island JS + the tiny loader**; no admin framework code loads until the chord is used or an authenticated session is present.
+At the step-6 checkpoint, the public loader is roughly 1 KB gzip. The deferred CMS path is roughly 39 KB gzip across the Svelte runtime and admin chunks, including the full editor and client-side schema validation. Recheck build output as the sidebar grows. The future public result is **cassette-player island JS + the tiny loader**; no admin framework code loads until the chord is used or an authenticated session is present.
 
 > Note on MPA navigation: these are real page loads. The session persists and the admin chunk is browser-cached after first load, so this is acceptable for infrequent PC-only editing. Do not add client-side routing unless a concrete UX problem justifies its public JavaScript cost.
 
@@ -419,7 +420,7 @@ On-demand pages run in Cloudflare's `workerd` runtime. Keep runtime code on Web/
 3. [x] **Middleware + caching**: Astro 7 cache provider, exact public-route allowlist, admin/no-store handling, and dev behavior.
 4. [x] **Single-password auth**: PBKDF2 hash secret, login/session/logout endpoints, Astro Sessions on `SESSION` KV, same-origin checks, and reusable server-side guard.
 5. [x] **Deferred Svelte admin shell**: tiny `loader.ts`, chord → one-field login modal, `mount.ts`, visible admin bar, logout, and dev-mode testing flow. Verified that Svelte stays out of the initial public bundle.
-6. **Sidebar CMS**: read `draft`, edit form per section, `PATCH /api/content`, save-on-blur.
+6. [x] **Sidebar CMS**: authenticated draft API, modular Svelte sidebar/forms, add/remove/reorder controls, shared-schema validation, serialized save-on-blur, manual save fallback, unsaved-navigation warning, and explicit preview refresh. Verified against local D1 in a real browser.
 7. **Media**: `/api/media` upload to R2, `/media/[key]` serving with cache headers, wire into the Tracks editor.
 8. **Publish**: `/api/publish` (copy draft→published + invalidate the three public paths through `context.cache.invalidate`). End-to-end: edit → see draft → publish → public updates.
 9. **Cassette player Svelte island**: manifest from content doc, DnD load, click-to-sample.
