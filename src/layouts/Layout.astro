@@ -68,5 +68,16 @@ const navigation = [
     >
       <p class="m-0">&copy; {new Date().getFullYear()} {siteTitle}</p>
     </footer>
+
+    <div
+      id="admin-shell-root"
+      data-admin-shell
+      data-admin-authenticated={Astro.locals.isAdmin ? "true" : "false"}
+    >
+    </div>
+
+    <script>
+      import "../admin/loader";
+    </script>
   </body>
 </html>
