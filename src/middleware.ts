@@ -3,6 +3,7 @@ import { isAdminRequest } from "./server/auth";
 import { isPublicContentPath } from "./server/cache";
 
 const PUBLIC_CACHE_MAX_AGE_SECONDS = 60 * 60 * 24;
+const MEDIA_CACHE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
 function varyOnCookie(response: Response) {
   const vary = response.headers.get("Vary");
@@ -17,20 +18,28 @@ export const onRequest = defineMiddleware(async (context, next) => {
   context.locals.isAdmin = await isAdminRequest(context);
 
   const response = await next();
-  const cacheable =
+  const isMediaResponse = context.url.pathname.startsWith("/media/");
+  const cacheableMedia =
+    isMediaResponse &&
+    context.request.method === "GET" &&
+    !context.request.headers.has("Range") &&
+    response.ok;
+  const cacheablePage =
     !context.locals.isAdmin &&
     context.request.method === "GET" &&
     isPublicContentPath(context.url.pathname) &&
     response.ok;
 
-  if (cacheable) {
+  if (cacheableMedia) {
+    context.cache.set({ maxAge: MEDIA_CACHE_MAX_AGE_SECONDS });
+  } else if (cacheablePage) {
     context.cache.set({ maxAge: PUBLIC_CACHE_MAX_AGE_SECONDS });
     varyOnCookie(response);
   } else {
     context.cache.set(false);
   }
 
-  if (context.locals.isAdmin) {
+  if (context.locals.isAdmin && !isMediaResponse) {
     response.headers.set("Cache-Control", "private, no-store");
   }
 

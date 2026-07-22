@@ -1,4 +1,5 @@
 import type { SiteContent } from "../content/schema";
+import type { MediaKind } from "../media";
 
 interface ContentResponse {
   content: SiteContent;
@@ -6,6 +7,17 @@ interface ContentResponse {
 
 interface ErrorResponse {
   error?: string;
+}
+
+export interface UploadedMedia {
+  key: string;
+  kind: MediaKind;
+  contentType: string;
+  size: number;
+}
+
+interface MediaResponse {
+  media: UploadedMedia;
 }
 
 export class AdminApiError extends Error {
@@ -68,6 +80,38 @@ export function saveDraft(content: SiteContent) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(content),
   });
+}
+
+export async function uploadMedia(file: File, kind: MediaKind) {
+  const formData = new FormData();
+  formData.set("file", file);
+  formData.set("kind", kind);
+
+  const response = await fetch("/api/media", {
+    method: "POST",
+    credentials: "same-origin",
+    body: formData,
+  });
+  const payload = (await response.json().catch(() => undefined)) as
+    MediaResponse | ErrorResponse | undefined;
+
+  if (!response.ok) {
+    throw new AdminApiError(
+      payload && "error" in payload && payload.error
+        ? payload.error
+        : "The media upload failed.",
+      response.status,
+    );
+  }
+
+  if (!payload || !("media" in payload)) {
+    throw new AdminApiError(
+      "The media upload returned an invalid response.",
+      500,
+    );
+  }
+
+  return payload.media;
 }
 
 export function login(password: string) {

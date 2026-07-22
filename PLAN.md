@@ -33,6 +33,7 @@ This is a living plan, not a source of versioned configuration. `package.json`, 
 | Rendering mode | **SSR everywhere**, with edge caching on public routes                       | One code path, one source of truth. Public routes are cached at the edge so they're as fast as static and fully crawlable; admin routes bypass the cache to show live drafts.  |
 | Host           | **Cloudflare Workers**                                                       | The current Astro Cloudflare adapter deploys SSR and static assets as one Worker project and integrates directly with D1, R2, KV, and Cloudflare's cache.                      |
 | Data           | **D1** (SQLite) for content, **R2** for audio + artwork, **KV** for sessions | These services fit the architecture and the free-tier target. Re-check current quotas before deployment rather than encoding them as application assumptions.                  |
+| Media          | **Cloudflare Images binding** for one-time artwork optimization              | Artwork is resized without upscaling, encoded to WebP, and then stored in R2. The original upload is not retained; audio is stored unchanged.                                  |
 | Database API   | **Raw D1 prepared statements**                                               | Content is a single JSON document (see §3), so an ORM adds little value. `loadContent` and `saveContent` are the small typed boundary around D1.                               |
 | Validation     | **Zod via `astro/zod`**                                                      | Shared between the renderer and the CMS so preview and published output cannot drift in shape.                                                                                 |
 | Routing        | **MPA**: `/` (home), `/tracks`, `/contact` — real routes, not a SPA          | Each page is real HTML at a real URL = best SEO. A SPA would fight priorities 2 and 3.                                                                                         |
@@ -64,7 +65,7 @@ The edge cache is a _disposable performance layer_, never the source of truth. *
 
    Admin save    ─── PATCH /api/content ──▶ write D1 'draft'
    Admin publish ─── POST  /api/publish ──▶ copy draft→published, invalidate public paths
-   Media upload  ─── PUT   /api/media   ──▶ store in R2, return key
+   Media upload  ─── POST  /api/media   ──▶ optimize artwork with Images ──▶ store in R2, return key
 ```
 
 The first cache miss and all authenticated requests reach the Worker. Astro 7's cache API and the Cloudflare adapter handle the CDN protocol. In `astro dev`, the API is present but actual route caching is disabled.
@@ -124,7 +125,9 @@ export type SiteContent = z.infer<typeof SiteContentSchema>;
 - **Binaries (audio + artwork) live in R2**, referenced by key from the JSON. Never store binaries in D1.
 - On read, `JSON.parse` then `SiteContentSchema.parse(...)` so a malformed doc fails loudly rather than rendering garbage.
 - `migrations/` is the versioned D1 schema and must be applied locally and in production. `seeds/local.sql` is disposable sample data for local development only and must never be applied to production.
-- Serve R2 media through a Worker route (`/media/[key]`) with appropriate cache headers. The `MEDIA` binding is already reserved, but media upload/serving is not implemented yet.
+- Authenticated multipart uploads go through `POST /api/media`. Artwork (JPEG, PNG, or WebP; 20 MB maximum) is validated by the Images binding, scaled down to fit within 1600 × 1600, encoded once to WebP, and stored in R2. Audio (MP3, M4A, WAV, Ogg, FLAC, or WebM; 50 MB maximum) is stored unchanged.
+- Serve R2 objects through `/media/[...key]` with immutable cache headers, ETags, `HEAD`, and single byte-range support. Byte ranges are necessary for reliable audio seeking. Random object keys make replacement safe to cache forever.
+- Cloudflare Images Free currently includes 5,000 unique transformations per month. This design performs one fixed transformation per artwork upload, not one per visitor request. Re-check the current quota before deployment.
 
 ---
 
@@ -136,7 +139,7 @@ Per the owner's preference and the PC-only / infrequent-editing reality:
 
 - One fixed **right-hand sidebar**, shown only in admin mode. On desktop it docks and pushes the public page into the remaining width, keeping the site navigation usable; closing it restores the full page width. On narrower screens it remains an overlay. No inline `contentEditable`, no popovers.
 - **This is the key architectural win: the public page HTML stays completely dumb** — no per-field editing wrappers, no client hooks baked into content. The sidebar is a single admin island that reads/writes the content doc via API. That keeps the islands clean and the public payload minimal.
-- The sidebar is a form organized by section: **Hero**, **About**, **Tracks** (add/remove, accessible reorder controls, and per-track fields), **Contact** (email and add/remove links). Track media keys are editable temporarily; proper R2 upload controls replace them in step 7.
+- The sidebar is a form organized by section: **Hero**, **About**, **Tracks** (add/remove, accessible reorder controls, per-track fields, song upload, and artwork upload), **Contact** (email and add/remove links). Storage keys are implementation details shown only as compact upload status, not editable CMS fields.
 - **Optional nicety (no JS cost):** put `data-cms="hero.title"` attributes on rendered elements. Clicking an element in admin mode scrolls the sidebar to that field. The attributes are inert HTML and ship nothing extra to the public build.
 
 ### 4.2 Save / Preview / Publish flow
@@ -329,7 +332,7 @@ export default defineConfig({
 });
 ```
 
-During server rendering, import bindings with `import { env } from "cloudflare:workers"`. HMR works for `.astro` files and Svelte components. D1/R2/KV use local emulation and persist under the gitignored `.wrangler/` directory; route caching itself remains disabled in dev by Astro.
+During server rendering, import bindings with `import { env } from "cloudflare:workers"`. HMR works for `.astro` files and Svelte components. D1/R2/KV use local emulation and persist under the gitignored `.wrangler/` directory; the Images binding also has a local implementation that supports the resize and WebP conversion used here. Route caching itself remains disabled in dev by Astro.
 
 ### 6.2 `wrangler.jsonc` bindings
 
@@ -341,6 +344,7 @@ During server rendering, import bindings with `import { env } from "cloudflare:w
   "assets": { "directory": "./dist", "binding": "ASSETS" },
   "d1_databases": [{ "binding": "DB" }],
   "r2_buckets": [{ "binding": "MEDIA" }],
+  "images": { "binding": "IMAGES" },
   "kv_namespaces": [{ "binding": "SESSION" }],
   "secrets": { "required": ["ADMIN_PASSWORD_HASH"] },
 }
@@ -421,7 +425,7 @@ On-demand pages run in Cloudflare's `workerd` runtime. Keep runtime code on Web/
 4. [x] **Single-password auth**: PBKDF2 hash secret, login/session/logout endpoints, Astro Sessions on `SESSION` KV, same-origin checks, and reusable server-side guard.
 5. [x] **Deferred Svelte admin shell**: tiny `loader.ts`, chord → one-field login modal, `mount.ts`, visible admin bar, logout, and dev-mode testing flow. Verified that Svelte stays out of the initial public bundle.
 6. [x] **Sidebar CMS**: authenticated draft API, modular Svelte sidebar/forms, add/remove/reorder controls, shared-schema validation, serialized save-on-blur, manual save fallback, unsaved-navigation warning, and explicit preview refresh. Verified against local D1 in a real browser.
-7. **Media**: `/api/media` upload to R2, `/media/[key]` serving with cache headers, wire into the Tracks editor.
+7. [x] **Media**: authenticated multipart upload, one-time WebP artwork optimization through the Images binding, audio/artwork storage in local or production R2, immutable `/media/[...key]` responses with byte-range support, and reusable upload controls in the Tracks editor.
 8. **Publish**: `/api/publish` (copy draft→published + invalidate the three public paths through `context.cache.invalidate`). End-to-end: edit → see draft → publish → public updates.
 9. **Cassette player Svelte island**: manifest from content doc, DnD load, click-to-sample.
 10. **Deploy to Workers**: provision remote resources using the current Wrangler/adapter flow, apply D1 migrations remotely, add initial production content deliberately, set the `ADMIN_PASSWORD_HASH` secret, deploy, verify bindings/cache/auth, and attach the custom domain. Do not run the local placeholder seed against production.

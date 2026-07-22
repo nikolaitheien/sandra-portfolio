@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Track } from "../../../content/schema";
+  import MediaUpload from "./MediaUpload.svelte";
 
   interface Props {
     track: Track;
@@ -22,6 +23,15 @@
     onMove,
     onRemove,
   }: Props = $props();
+
+  function updateMedia(field: "audioKey" | "artworkKey", key: string) {
+    const nextTrack = { ...track, [field]: key };
+    onChange(nextTrack);
+
+    if (nextTrack.audioKey && nextTrack.artworkKey) {
+      onCommit();
+    }
+  }
 </script>
 
 <article class="rounded-xl border border-white/10 bg-stone-950/70 p-4">
@@ -93,44 +103,21 @@
     </label>
 
     <div class="grid gap-4 sm:grid-cols-2">
-      <label class="block">
-        <span class="mb-1.5 block text-xs font-medium text-stone-300"
-          >Audio key</span
-        >
-        <input
-          class="w-full rounded-lg border border-white/10 bg-stone-950 px-3 py-2.5 font-mono text-xs text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15"
-          type="text"
-          value={track.audioKey}
-          placeholder="audio/track.mp3"
-          required
-          {disabled}
-          oninput={(event) =>
-            onChange({ ...track, audioKey: event.currentTarget.value })}
-          onblur={onCommit}
-        />
-      </label>
+      <MediaUpload
+        kind="audio"
+        label="Song"
+        currentKey={track.audioKey}
+        {disabled}
+        onUploaded={(key) => updateMedia("audioKey", key)}
+      />
 
-      <label class="block">
-        <span class="mb-1.5 block text-xs font-medium text-stone-300"
-          >Artwork key</span
-        >
-        <input
-          class="w-full rounded-lg border border-white/10 bg-stone-950 px-3 py-2.5 font-mono text-xs text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15"
-          type="text"
-          value={track.artworkKey}
-          placeholder="artwork/track.webp"
-          required
-          {disabled}
-          oninput={(event) =>
-            onChange({ ...track, artworkKey: event.currentTarget.value })}
-          onblur={onCommit}
-        />
-      </label>
+      <MediaUpload
+        kind="artwork"
+        label="Artwork"
+        currentKey={track.artworkKey}
+        {disabled}
+        onUploaded={(key) => updateMedia("artworkKey", key)}
+      />
     </div>
-
-    <p class="text-xs leading-5 text-stone-500">
-      Direct media keys are temporary; the upload controls arrive in the next
-      build step.
-    </p>
   </div>
 </article>

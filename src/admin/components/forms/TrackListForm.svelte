@@ -81,7 +81,7 @@
       >
         <p class="text-sm text-stone-300">No tracks in the draft yet.</p>
         <p class="mt-1 text-xs text-stone-500">
-          Add one now; media uploads are the next build step.
+          Add one, then upload its song and artwork.
         </p>
       </div>
     {:else}

@@ -1,13 +1,12 @@
 ---
 import type { SiteContent } from "../content/schema";
+import { mediaUrl } from "../media";
 
 interface Props {
   tracks: SiteContent["tracks"];
 }
 
 const tracks = [...Astro.props.tracks].sort((a, b) => a.order - b.order);
-const mediaUrl = (key: string) =>
-  `/media/${key.split("/").map(encodeURIComponent).join("/")}`;
 ---
 
 {
