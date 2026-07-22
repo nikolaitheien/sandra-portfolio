@@ -1,6 +1,6 @@
 {
 	"$schema": "./node_modules/wrangler/config-schema.json",
-	"compatibility_date": "2026-07-22",
+	"compatibility_date": "2026-07-21",
 	"compatibility_flags": ["global_fetch_strictly_public"],
 	"name": "sandra-portfolio",
 	"main": "@astrojs/cloudflare/entrypoints/server",
@@ -8,6 +8,21 @@
 		"directory": "./dist",
 		"binding": "ASSETS"
 	},
+	"d1_databases": [
+		{
+			"binding": "DB"
+		}
+	],
+	"r2_buckets": [
+		{
+			"binding": "MEDIA"
+		}
+	],
+	"kv_namespaces": [
+		{
+			"binding": "SESSION"
+		}
+	],
 	"observability": {
 		"enabled": true
 	}
