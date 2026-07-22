@@ -2,7 +2,7 @@
   import { onMount, untrack } from "svelte";
   import { logout } from "../api";
   import { OPEN_ADMIN_LOGIN_EVENT } from "../events";
-  import type { SaveStatus } from "../types";
+  import type { AdminPage, SaveStatus } from "../types";
   import AdminSidebar from "./AdminSidebar.svelte";
   import AdminTopbar from "./AdminTopbar.svelte";
   import LoginDialog from "./LoginDialog.svelte";
@@ -10,9 +10,11 @@
   interface Props {
     initiallyAuthenticated: boolean;
     initiallyOpenLogin: boolean;
+    currentPage: AdminPage;
   }
 
-  let { initiallyAuthenticated, initiallyOpenLogin }: Props = $props();
+  let { initiallyAuthenticated, initiallyOpenLogin, currentPage }: Props =
+    $props();
   let isAuthenticated = $state(untrack(() => initiallyAuthenticated));
   let isLoginOpen = $state(
     untrack(() => initiallyOpenLogin && !initiallyAuthenticated),
@@ -23,7 +25,7 @@
   let saveStatus = $state<SaveStatus>({
     kind: "loading",
     message: "Loading draft…",
-    canRefresh: false,
+    canUpdatePreview: false,
   });
 
   onMount(() => {
@@ -37,6 +39,11 @@
 
   $effect(() => {
     const body = document.body;
+    const siteHeader =
+      document.querySelector<HTMLElement>("[data-site-header]");
+    const siteContent = document.querySelector<HTMLElement>(
+      "[data-site-content]",
+    );
     const editorIsDocked = isAuthenticated && isSidebarOpen;
 
     body.classList.toggle("pt-12", isAuthenticated);
@@ -44,7 +51,9 @@
     body.classList.toggle("duration-200", isAuthenticated);
     body.classList.toggle("ease-out", isAuthenticated);
     body.classList.toggle("motion-reduce:transition-none", isAuthenticated);
-    body.classList.toggle("lg:pr-128", editorIsDocked);
+    siteContent?.classList.toggle("lg:mr-128", editorIsDocked);
+    siteHeader?.classList.toggle("top-0", !isAuthenticated);
+    siteHeader?.classList.toggle("top-12", isAuthenticated);
 
     return () => {
       body.classList.remove(
@@ -53,8 +62,10 @@
         "duration-200",
         "ease-out",
         "motion-reduce:transition-none",
-        "lg:pr-128",
       );
+      siteContent?.classList.remove("lg:mr-128");
+      siteHeader?.classList.remove("top-12");
+      siteHeader?.classList.add("top-0");
     };
   });
 
@@ -86,10 +97,11 @@
     {isLoggingOut}
     {logoutError}
     onToggleSidebar={() => (isSidebarOpen = !isSidebarOpen)}
-    onRefreshPreview={() => window.location.reload()}
+    onUpdatePreview={() => window.location.reload()}
     onLogout={logOut}
   />
   <AdminSidebar
+    {currentPage}
     open={isSidebarOpen}
     onClose={() => (isSidebarOpen = false)}
     onStatusChange={(status) => (saveStatus = status)}

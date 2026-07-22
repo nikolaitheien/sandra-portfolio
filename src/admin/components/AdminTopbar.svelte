@@ -7,7 +7,7 @@
     isLoggingOut: boolean;
     logoutError: string;
     onToggleSidebar: () => void;
-    onRefreshPreview: () => void;
+    onUpdatePreview: () => void;
     onLogout: () => void;
   }
 
@@ -17,7 +17,7 @@
     isLoggingOut,
     logoutError,
     onToggleSidebar,
-    onRefreshPreview,
+    onUpdatePreview,
     onLogout,
   }: Props = $props();
 </script>
@@ -47,13 +47,13 @@
     </div>
 
     <div class="flex shrink-0 items-center gap-2">
-      {#if status.canRefresh}
+      {#if status.canUpdatePreview}
         <button
           type="button"
           class="hidden rounded-md border border-amber-300/25 px-3 py-1.5 font-medium text-amber-200 transition-colors hover:border-amber-300/50 hover:bg-amber-300/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 sm:block"
-          onclick={onRefreshPreview}
+          onclick={onUpdatePreview}
         >
-          Refresh preview
+          Update preview
         </button>
       {/if}
 

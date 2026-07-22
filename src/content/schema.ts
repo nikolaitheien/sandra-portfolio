@@ -18,6 +18,13 @@ export const ContentLinkSchema = z
   })
   .strict();
 
+export const PageIntroSchema = z
+  .object({
+    title: z.string(),
+    description: z.string(),
+  })
+  .strict();
+
 export const SiteContentSchema = z
   .object({
     hero: z
@@ -28,9 +35,20 @@ export const SiteContentSchema = z
       .strict(),
     about: z
       .object({
+        title: z.string().default("About"),
         body: z.string(),
       })
       .strict(),
+    pages: z
+      .object({
+        tracks: PageIntroSchema,
+        contact: PageIntroSchema,
+      })
+      .strict()
+      .default({
+        tracks: { title: "Tracks", description: "" },
+        contact: { title: "Contact", description: "" },
+      }),
     tracks: z.array(TrackSchema),
     contact: z
       .object({
@@ -43,4 +61,5 @@ export const SiteContentSchema = z
 
 export type Track = z.infer<typeof TrackSchema>;
 export type ContentLink = z.infer<typeof ContentLinkSchema>;
+export type PageIntro = z.infer<typeof PageIntroSchema>;
 export type SiteContent = z.infer<typeof SiteContentSchema>;

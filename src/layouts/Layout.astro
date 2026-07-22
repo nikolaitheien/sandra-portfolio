@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import type { AdminPage } from "../admin/types";
 
 interface Props {
   siteTitle: string;
@@ -10,6 +11,12 @@ interface Props {
 const { siteTitle, pageTitle, description } = Astro.props;
 const documentTitle = pageTitle ? `${pageTitle} | ${siteTitle}` : siteTitle;
 const currentPath = Astro.url.pathname;
+const adminPage: AdminPage =
+  currentPath === "/tracks"
+    ? "tracks"
+    : currentPath === "/contact"
+      ? "contact"
+      : "home";
 const navigation = [
   { href: "/", label: "Home" },
   { href: "/tracks", label: "Tracks" },
@@ -28,51 +35,73 @@ const navigation = [
     <meta name="generator" content={Astro.generator} />
     <title>{documentTitle}</title>
   </head>
-  <body class="min-h-screen bg-stone-950 font-sans text-stone-100 antialiased">
-    <header class="border-b border-white/10">
-      <div
-        class="mx-auto flex min-h-20 w-full max-w-6xl items-center justify-between gap-8 px-4 max-sm:flex-col max-sm:items-start max-sm:gap-4 max-sm:py-5"
+  <body
+    class:list={[
+      "min-h-screen bg-stone-950 font-sans text-stone-100 antialiased",
+      { "pt-12": Astro.locals.isAdmin },
+    ]}
+  >
+    <div
+      data-site-content
+      class:list={[
+        "transition-[margin] duration-200 ease-out motion-reduce:transition-none",
+        { "lg:mr-128": Astro.locals.isAdmin },
+      ]}
+    >
+      <header
+        data-site-header
+        class:list={[
+          "sticky z-40 border-b border-white/10 bg-stone-950/95 backdrop-blur transition-[top] duration-200 ease-out motion-reduce:transition-none",
+          Astro.locals.isAdmin ? "top-12" : "top-0",
+        ]}
       >
-        <a class="font-bold tracking-wide no-underline" href="/">{siteTitle}</a>
-        <nav aria-label="Primary navigation">
-          <ul class="m-0 flex list-none gap-5 p-0">
-            {
-              navigation.map(({ href, label }) => (
-                <li>
-                  <a
-                    href={href}
-                    aria-current={currentPath === href ? "page" : undefined}
-                    class:list={[
-                      "text-stone-300 no-underline transition-colors hover:text-white",
-                      { "text-white": currentPath === href },
-                    ]}
-                  >
-                    {label}
-                  </a>
-                </li>
-              ))
-            }
-          </ul>
-        </nav>
-      </div>
-    </header>
+        <div
+          class="mx-auto flex min-h-20 w-full max-w-6xl items-center justify-between gap-8 px-4 max-sm:flex-col max-sm:items-start max-sm:gap-4 max-sm:py-5"
+        >
+          <a class="font-bold tracking-wide no-underline" href="/"
+            >{siteTitle}</a
+          >
+          <nav aria-label="Primary navigation">
+            <ul class="m-0 flex list-none gap-5 p-0">
+              {
+                navigation.map(({ href, label }) => (
+                  <li>
+                    <a
+                      href={href}
+                      aria-current={currentPath === href ? "page" : undefined}
+                      class:list={[
+                        "text-stone-300 no-underline transition-colors hover:text-white",
+                        { "text-white": currentPath === href },
+                      ]}
+                    >
+                      {label}
+                    </a>
+                  </li>
+                ))
+              }
+            </ul>
+          </nav>
+        </div>
+      </header>
 
-    <main
-      class="mx-auto min-h-[calc(100vh-11rem)] w-full max-w-6xl px-4 py-12 md:py-20 lg:py-28"
-    >
-      <slot />
-    </main>
+      <main
+        class="mx-auto min-h-[calc(100vh-11rem)] w-full max-w-6xl px-4 py-12 md:py-20 lg:py-28"
+      >
+        <slot />
+      </main>
 
-    <footer
-      class="mx-auto min-h-24 w-full max-w-6xl border-t border-white/10 px-4 py-8 text-stone-500"
-    >
-      <p class="m-0">&copy; {new Date().getFullYear()} {siteTitle}</p>
-    </footer>
+      <footer
+        class="mx-auto min-h-24 w-full max-w-6xl border-t border-white/10 px-4 py-8 text-stone-500"
+      >
+        <p class="m-0">&copy; {new Date().getFullYear()} {siteTitle}</p>
+      </footer>
+    </div>
 
     <div
       id="admin-shell-root"
       data-admin-shell
       data-admin-authenticated={Astro.locals.isAdmin ? "true" : "false"}
+      data-admin-page={adminPage}
     >
     </div>
 

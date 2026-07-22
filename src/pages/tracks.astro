@@ -8,19 +8,27 @@ const content = await loadContent(
   env.DB,
   Astro.locals.isAdmin ? "draft" : "published",
 );
+const page = content.pages.tracks;
 ---
 
 <Layout
   siteTitle={content.hero.title}
-  pageTitle="Tracks"
-  description={`Listen to music by ${content.hero.title}.`}
+  pageTitle={page.title}
+  description={page.description || `Listen to music by ${content.hero.title}.`}
 >
   <header class="mb-12 md:mb-20 lg:mb-24">
     <h1
       class="m-0 text-5xl leading-[0.95] font-bold tracking-[-0.055em] sm:text-7xl lg:text-8xl"
     >
-      Tracks
+      {page.title}
     </h1>
+    {
+      page.description && (
+        <p class="mt-6 max-w-2xl text-xl leading-snug text-stone-300 sm:text-2xl">
+          {page.description}
+        </p>
+      )
+    }
   </header>
   <TrackList tracks={content.tracks} />
 </Layout>

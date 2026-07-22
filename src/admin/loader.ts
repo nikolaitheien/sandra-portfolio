@@ -3,6 +3,8 @@ const container = document.querySelector<HTMLElement>("[data-admin-shell]");
 if (container) {
   const initiallyAuthenticated =
     container.dataset.adminAuthenticated === "true";
+  const page = container.dataset.adminPage;
+  const currentPage = page === "tracks" || page === "contact" ? page : "home";
   let adminModule: Promise<typeof import("./mount")> | undefined;
 
   const showAdmin = async (openLogin: boolean) => {
@@ -11,6 +13,7 @@ if (container) {
     mountAdminShell(container, {
       initiallyAuthenticated,
       openLogin,
+      currentPage,
     });
   };
 

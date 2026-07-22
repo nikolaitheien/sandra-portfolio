@@ -109,7 +109,18 @@ export const TrackSchema = z
 export const SiteContentSchema = z
   .object({
     hero: z.object({ title: z.string(), tagline: z.string() }).strict(),
-    about: z.object({ body: z.string() }).strict(),
+    about: z
+      .object({ title: z.string().default("About"), body: z.string() })
+      .strict(),
+    pages: z
+      .object({
+        tracks: z.object({ title: z.string(), description: z.string() }),
+        contact: z.object({ title: z.string(), description: z.string() }),
+      })
+      .default({
+        tracks: { title: "Tracks", description: "" },
+        contact: { title: "Contact", description: "" },
+      }),
     tracks: z.array(TrackSchema),
     contact: z
       .object({
@@ -138,19 +149,20 @@ export type SiteContent = z.infer<typeof SiteContentSchema>;
 Per the owner's preference and the PC-only / infrequent-editing reality:
 
 - One fixed **right-hand sidebar**, shown only in admin mode. On desktop it docks and pushes the public page into the remaining width, keeping the site navigation usable; closing it restores the full page width. On narrower screens it remains an overlay. No inline `contentEditable`, no popovers.
+- The public navigation is sticky. It sits at `top-0` normally and moves to `top-12` while the fixed admin bar is present. The header, page content, and footer share one desktop wrapper so docking the editor reduces all three to the same width.
 - **This is the key architectural win: the public page HTML stays completely dumb** — no per-field editing wrappers, no client hooks baked into content. The sidebar is a single admin island that reads/writes the content doc via API. That keeps the islands clean and the public payload minimal.
-- The sidebar is a form organized by section: **Hero**, **About**, **Tracks** (add/remove, accessible reorder controls, per-track fields, song upload, and artwork upload), **Contact** (email and add/remove links). Storage keys are implementation details shown only as compact upload status, not editable CMS fields.
+- The sidebar is route-aware and only renders controls for the current page: **Home** gets Hero and About; **Tracks** gets its page title/description plus track and media controls; **Contact** gets its page title/description plus email and links. Storage keys are implementation details shown only as compact upload status, not editable CMS fields.
 - **Optional nicety (no JS cost):** put `data-cms="hero.title"` attributes on rendered elements. Clicking an element in admin mode scrolls the sidebar to that field. The attributes are inert HTML and ship nothing extra to the public build.
 
 ### 4.2 Save / Preview / Publish flow
 
-- **Save** → authenticated `PATCH /api/content` writes the full validated document to `content` row `state='draft'`. Fields save on blur, with a manual **Save draft** fallback. Client saves are serialized and coalesced so an older request cannot overwrite a newer edit; the server repeats authoritative Zod validation.
+- **Save** → authenticated `PATCH /api/content` writes the full validated document to `content` row `state='draft'`. The CMS uses one save model only: fields autosave on blur, with status moving through unsaved → saving → saved. Client saves are serialized and coalesced so an older request cannot overwrite a newer edit; the server repeats authoritative Zod validation.
 - **Preview is implicit**: because an authenticated session renders from `draft` with caching disabled, _the admin's normal view of the site IS the preview_. She navigates the real pages and sees her draft. No separate preview mode to build.
 - **Publish** → `POST /api/publish`:
   1. Copy `draft.doc` → `published.doc` in D1 (single transaction).
   2. Invalidate the edge cache for the known routes (there are only a few).
   3. Public visitors now get the new content on next request.
-- After a save, the topbar offers **Refresh preview**. Reloading lets SSR re-render the page from `draft`; autosave itself does not interrupt editing with a forced reload.
+- After a save, the topbar conditionally offers **Update preview** only while the visible SSR page is behind the stored draft. It performs a full MPA reload, remounts the authenticated editor, and then disappears. Autosave itself never interrupts editing with a forced reload.
 
 ### 4.3 Cache strategy (free-tier friendly)
 
@@ -259,12 +271,18 @@ const container = document.querySelector<HTMLElement>("[data-admin-shell]");
 if (container) {
   const initiallyAuthenticated =
     container.dataset.adminAuthenticated === "true";
+  const page = container.dataset.adminPage;
+  const currentPage = page === "tracks" || page === "contact" ? page : "home";
   let adminModule: Promise<typeof import("./mount")> | undefined;
 
   const showAdmin = async (openLogin: boolean) => {
     adminModule ??= import("./mount");
     const { mountAdminShell } = await adminModule;
-    mountAdminShell(container, { initiallyAuthenticated, openLogin });
+    mountAdminShell(container, {
+      initiallyAuthenticated,
+      openLogin,
+      currentPage,
+    });
   };
 
   if (import.meta.env.DEV || initiallyAuthenticated) void showAdmin(false);
@@ -283,6 +301,7 @@ if (container) {
 <div
   data-admin-shell
   data-admin-authenticated={Astro.locals.isAdmin ? "true" : "false"}
+  data-admin-page={adminPage}
 >
 </div>
 <script>
@@ -424,7 +443,7 @@ On-demand pages run in Cloudflare's `workerd` runtime. Keep runtime code on Web/
 3. [x] **Middleware + caching**: Astro 7 cache provider, exact public-route allowlist, admin/no-store handling, and dev behavior.
 4. [x] **Single-password auth**: PBKDF2 hash secret, login/session/logout endpoints, Astro Sessions on `SESSION` KV, same-origin checks, and reusable server-side guard.
 5. [x] **Deferred Svelte admin shell**: tiny `loader.ts`, chord → one-field login modal, `mount.ts`, visible admin bar, logout, and dev-mode testing flow. Verified that Svelte stays out of the initial public bundle.
-6. [x] **Sidebar CMS**: authenticated draft API, modular Svelte sidebar/forms, add/remove/reorder controls, shared-schema validation, serialized save-on-blur, manual save fallback, unsaved-navigation warning, and explicit preview refresh. Verified against local D1 in a real browser.
+6. [x] **Sidebar CMS**: authenticated draft API, modular and route-aware Svelte sidebar/forms, editable page introductions, add/remove/reorder controls, shared-schema validation, serialized save-on-blur, manual save fallback, unsaved-navigation warning, explicit preview refresh, docked desktop layout, and sticky navigation below the admin bar. Verified against local D1 in a real browser.
 7. [x] **Media**: authenticated multipart upload, one-time WebP artwork optimization through the Images binding, audio/artwork storage in local or production R2, immutable `/media/[...key]` responses with byte-range support, and reusable upload controls in the Tracks editor.
 8. **Publish**: `/api/publish` (copy draft→published + invalidate the three public paths through `context.cache.invalidate`). End-to-end: edit → see draft → publish → public updates.
 9. **Cassette player Svelte island**: manifest from content doc, DnD load, click-to-sample.

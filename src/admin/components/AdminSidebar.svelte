@@ -2,20 +2,22 @@
   import { onMount } from "svelte";
   import type { SiteContent } from "../../content/schema";
   import { AdminApiError, loadDraft, saveDraft } from "../api";
-  import type { SaveStatus } from "../types";
+  import type { AdminPage, SaveStatus } from "../types";
   import { validateDraft } from "../validation";
   import AboutForm from "./forms/AboutForm.svelte";
   import ContactForm from "./forms/ContactForm.svelte";
   import HeroForm from "./forms/HeroForm.svelte";
+  import PageIntroForm from "./forms/PageIntroForm.svelte";
   import TrackListForm from "./forms/TrackListForm.svelte";
 
   interface Props {
     open: boolean;
+    currentPage: AdminPage;
     onClose: () => void;
     onStatusChange: (status: SaveStatus) => void;
   }
 
-  let { open, onClose, onStatusChange }: Props = $props();
+  let { open, currentPage, onClose, onStatusChange }: Props = $props();
   let draft = $state<SiteContent | undefined>();
   let savedSignature = $state("");
   let operation = $state<"loading" | "ready" | "saving" | "error">("loading");
@@ -26,32 +28,59 @@
 
   let draftSignature = $derived(draft ? JSON.stringify(draft) : "");
   let isDirty = $derived(Boolean(draft && draftSignature !== savedSignature));
+  let pageLabel = $derived(
+    currentPage === "home"
+      ? "home"
+      : currentPage === "tracks"
+        ? "tracks"
+        : "contact",
+  );
   let status = $derived.by<SaveStatus>(() => {
     if (operation === "loading") {
-      return { kind: "loading", message: "Loading draft…", canRefresh: false };
+      return {
+        kind: "loading",
+        message: "Loading draft…",
+        canUpdatePreview: false,
+      };
     }
 
     if (operation === "saving") {
-      return { kind: "saving", message: "Saving draft…", canRefresh: false };
+      return {
+        kind: "saving",
+        message: "Saving draft…",
+        canUpdatePreview: false,
+      };
     }
 
     if (operation === "error") {
-      return { kind: "error", message: errorMessage, canRefresh: false };
+      return {
+        kind: "error",
+        message: errorMessage,
+        canUpdatePreview: false,
+      };
     }
 
     if (isDirty) {
-      return { kind: "dirty", message: "Unsaved changes", canRefresh: false };
+      return {
+        kind: "dirty",
+        message: "Unsaved changes",
+        canUpdatePreview: false,
+      };
     }
 
     if (hasUnpreviewedChanges) {
       return {
         kind: "saved",
-        message: "Draft saved — refresh to preview",
-        canRefresh: true,
+        message: "Draft saved — preview needs updating",
+        canUpdatePreview: true,
       };
     }
 
-    return { kind: "saved", message: "Draft is saved", canRefresh: false };
+    return {
+      kind: "saved",
+      message: "Draft is saved",
+      canUpdatePreview: false,
+    };
   });
 
   $effect(() => {
@@ -174,7 +203,9 @@
       >
         Draft content
       </p>
-      <h2 class="mt-1 text-lg font-semibold text-white">Edit the website</h2>
+      <h2 class="mt-1 text-lg font-semibold text-white">
+        Edit the {pageLabel} page
+      </h2>
     </div>
 
     <button
@@ -207,45 +238,69 @@
   {:else}
     <div class="flex-1 overflow-y-auto px-5 py-5">
       <div class="space-y-5">
-        <HeroForm
-          hero={draft.hero}
-          disabled={operation === "saving"}
-          onChange={(hero) => {
-            if (draft) draft.hero = hero;
-            changed();
-          }}
-          onCommit={() => void queueSave()}
-        />
+        {#if currentPage === "home"}
+          <HeroForm
+            hero={draft.hero}
+            disabled={operation === "saving"}
+            onChange={(hero) => {
+              if (draft) draft.hero = hero;
+              changed();
+            }}
+            onCommit={() => void queueSave()}
+          />
 
-        <AboutForm
-          about={draft.about}
-          disabled={operation === "saving"}
-          onChange={(about) => {
-            if (draft) draft.about = about;
-            changed();
-          }}
-          onCommit={() => void queueSave()}
-        />
+          <AboutForm
+            about={draft.about}
+            disabled={operation === "saving"}
+            onChange={(about) => {
+              if (draft) draft.about = about;
+              changed();
+            }}
+            onCommit={() => void queueSave()}
+          />
+        {:else if currentPage === "tracks"}
+          <PageIntroForm
+            page={draft.pages.tracks}
+            pageName="Tracks"
+            disabled={operation === "saving"}
+            onChange={(page) => {
+              if (draft) draft.pages.tracks = page;
+              changed();
+            }}
+            onCommit={() => void queueSave()}
+          />
 
-        <TrackListForm
-          tracks={draft.tracks}
-          disabled={operation === "saving"}
-          onChange={(tracks) => {
-            if (draft) draft.tracks = tracks;
-            changed();
-          }}
-          onCommit={() => void queueSave()}
-        />
+          <TrackListForm
+            tracks={draft.tracks}
+            disabled={operation === "saving"}
+            onChange={(tracks) => {
+              if (draft) draft.tracks = tracks;
+              changed();
+            }}
+            onCommit={() => void queueSave()}
+          />
+        {:else}
+          <PageIntroForm
+            page={draft.pages.contact}
+            pageName="Contact"
+            disabled={operation === "saving"}
+            onChange={(page) => {
+              if (draft) draft.pages.contact = page;
+              changed();
+            }}
+            onCommit={() => void queueSave()}
+          />
 
-        <ContactForm
-          contact={draft.contact}
-          disabled={operation === "saving"}
-          onChange={(contact) => {
-            if (draft) draft.contact = contact;
-            changed();
-          }}
-          onCommit={() => void queueSave()}
-        />
+          <ContactForm
+            contact={draft.contact}
+            disabled={operation === "saving"}
+            onChange={(contact) => {
+              if (draft) draft.contact = contact;
+              changed();
+            }}
+            onCommit={() => void queueSave()}
+          />
+        {/if}
       </div>
     </div>
 
@@ -256,19 +311,9 @@
         </p>
       {/if}
 
-      <div class="flex items-center justify-between gap-4">
-        <p class="text-xs text-stone-500">
-          Changes save when you leave a field.
-        </p>
-        <button
-          type="button"
-          class="shrink-0 rounded-lg bg-amber-300 px-4 py-2 text-sm font-semibold text-stone-950 transition hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:cursor-not-allowed disabled:opacity-45"
-          disabled={!isDirty || operation === "saving"}
-          onclick={() => void queueSave()}
-        >
-          {operation === "saving" ? "Saving…" : "Save draft"}
-        </button>
-      </div>
+      <p class="text-xs text-stone-500">
+        Draft changes save automatically when you leave a field.
+      </p>
     </footer>
   {/if}
 </aside>
