@@ -1,4 +1,5 @@
 import { defineMiddleware } from "astro:middleware";
+import { isAdminRequest } from "./server/auth";
 import { isPublicContentPath } from "./server/cache";
 
 const PUBLIC_CACHE_MAX_AGE_SECONDS = 60 * 60 * 24;
@@ -13,8 +14,7 @@ function varyOnCookie(response: Response) {
 }
 
 export const onRequest = defineMiddleware(async (context, next) => {
-  // Step 4 will replace the production branch with verified session detection.
-  context.locals.isAdmin = import.meta.env.DEV;
+  context.locals.isAdmin = await isAdminRequest(context);
 
   const response = await next();
   const cacheable =

@@ -6,5 +6,11 @@
   },
   "[astro]": {
     "editor.defaultFormatter": "astro-build.astro-vscode"
+  },
+  "files.exclude": {
+    "**/node_modules": true,
+    "**/.astro": true,
+    "**/.wrangler": true,
+    "**/dist": true
   }
 }

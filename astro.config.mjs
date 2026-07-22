@@ -7,6 +7,18 @@ import { defineConfig } from "astro/config";
 export default defineConfig({
   output: "server",
 
+  session: {
+    ttl: 60 * 60 * 12,
+    cookie: {
+      name: "sandra-admin",
+      httpOnly: true,
+      secure: true,
+      sameSite: "strict",
+      path: "/",
+      maxAge: 60 * 60 * 12,
+    },
+  },
+
   cache: {
     provider: cacheCloudflare(),
   },

@@ -23,6 +23,9 @@
       "binding": "SESSION",
     },
   ],
+  "secrets": {
+    "required": ["ADMIN_PASSWORD_HASH"],
+  },
   "observability": {
     "enabled": true,
   },

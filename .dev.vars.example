@@ -1,0 +1,2 @@
+# Generate this value with `pnpm auth:hash-password`.
+ADMIN_PASSWORD_HASH="$pbkdf2-sha256$i=600000$replace-with-a-random-salt$replace-with-the-derived-hash"
