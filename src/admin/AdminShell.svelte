@@ -79,7 +79,7 @@
       if (!response.ok) {
         loginError =
           response.status === 401
-            ? "That password didn’t match."
+            ? "That password didn't match."
             : "Login is unavailable right now. Please try again.";
         return;
       }
@@ -91,7 +91,7 @@
         window.location.reload();
       }
     } catch {
-      loginError = "Couldn’t reach the server. Please try again.";
+      loginError = "Couldn't reach the server. Please try again.";
     } finally {
       isSubmitting = false;
     }
