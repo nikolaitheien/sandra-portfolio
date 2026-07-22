@@ -1,0 +1,32 @@
+---
+import type { SiteContent } from "../content/schema";
+
+interface Props {
+  contact: SiteContent["contact"];
+}
+
+const { contact } = Astro.props;
+---
+
+<section class="grid gap-8" aria-label="Contact details">
+  <a
+    class="w-fit text-2xl underline underline-offset-4 sm:text-4xl lg:text-5xl"
+    href={`mailto:${contact.email}`}>{contact.email}</a
+  >
+  {
+    contact.links.length > 0 && (
+      <ul class="m-0 flex list-none flex-wrap gap-x-6 gap-y-4 p-0">
+        {contact.links.map((link) => (
+          <li>
+            <a
+              class="text-stone-300 underline underline-offset-4 hover:text-white"
+              href={link.url}
+            >
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</section>

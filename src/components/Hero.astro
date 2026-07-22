@@ -1,0 +1,22 @@
+---
+import type { SiteContent } from "../content/schema";
+
+interface Props {
+  hero: SiteContent["hero"];
+}
+
+const { hero } = Astro.props;
+---
+
+<section class="max-w-4xl py-8 md:py-20 lg:py-24">
+  <h1
+    class="m-0 text-5xl leading-[0.95] font-bold tracking-[-0.055em] sm:text-7xl lg:text-8xl"
+  >
+    {hero.title}
+  </h1>
+  <p
+    class="mt-6 max-w-2xl text-xl leading-snug text-stone-300 sm:text-2xl lg:text-3xl"
+  >
+    {hero.tagline}
+  </p>
+</section>

@@ -1,23 +1,72 @@
+---
+import "../styles/global.css";
+
+interface Props {
+  siteTitle: string;
+  pageTitle?: string;
+  description: string;
+}
+
+const { siteTitle, pageTitle, description } = Astro.props;
+const documentTitle = pageTitle ? `${pageTitle} | ${siteTitle}` : siteTitle;
+const currentPath = Astro.url.pathname;
+const navigation = [
+  { href: "/", label: "Home" },
+  { href: "/tracks", label: "Tracks" },
+  { href: "/contact", label: "Contact" },
+];
+---
+
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
+    <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" href="/favicon.ico" />
     <meta name="generator" content={Astro.generator} />
-    <title>Astro Basics</title>
+    <title>{documentTitle}</title>
   </head>
-  <body>
-    <slot />
+  <body class="min-h-screen bg-stone-950 font-sans text-stone-100 antialiased">
+    <header class="border-b border-white/10">
+      <div
+        class="mx-auto flex min-h-20 w-full max-w-6xl items-center justify-between gap-8 px-4 max-sm:flex-col max-sm:items-start max-sm:gap-4 max-sm:py-5"
+      >
+        <a class="font-bold tracking-wide no-underline" href="/">{siteTitle}</a>
+        <nav aria-label="Primary navigation">
+          <ul class="m-0 flex list-none gap-5 p-0">
+            {
+              navigation.map(({ href, label }) => (
+                <li>
+                  <a
+                    href={href}
+                    aria-current={currentPath === href ? "page" : undefined}
+                    class:list={[
+                      "text-stone-300 no-underline transition-colors hover:text-white",
+                      { "text-white": currentPath === href },
+                    ]}
+                  >
+                    {label}
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main
+      class="mx-auto min-h-[calc(100vh-11rem)] w-full max-w-6xl px-4 py-12 md:py-20 lg:py-28"
+    >
+      <slot />
+    </main>
+
+    <footer
+      class="mx-auto min-h-24 w-full max-w-6xl border-t border-white/10 px-4 py-8 text-stone-500"
+    >
+      <p class="m-0">&copy; {new Date().getFullYear()} {siteTitle}</p>
+    </footer>
   </body>
 </html>
-
-<style>
-  html,
-  body {
-    margin: 0;
-    width: 100%;
-    height: 100%;
-  }
-</style>

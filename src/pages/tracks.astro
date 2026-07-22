@@ -1,0 +1,23 @@
+---
+import { env } from "cloudflare:workers";
+import TrackList from "../components/TrackList.astro";
+import Layout from "../layouts/Layout.astro";
+import { loadContent } from "../server/content";
+
+const content = await loadContent(env.DB, "published");
+---
+
+<Layout
+  siteTitle={content.hero.title}
+  pageTitle="Tracks"
+  description={`Listen to music by ${content.hero.title}.`}
+>
+  <header class="mb-12 md:mb-20 lg:mb-24">
+    <h1
+      class="m-0 text-5xl leading-[0.95] font-bold tracking-[-0.055em] sm:text-7xl lg:text-8xl"
+    >
+      Tracks
+    </h1>
+  </header>
+  <TrackList tracks={content.tracks} />
+</Layout>

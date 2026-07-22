@@ -1,0 +1,46 @@
+---
+import type { SiteContent } from "../content/schema";
+
+interface Props {
+  tracks: SiteContent["tracks"];
+}
+
+const tracks = [...Astro.props.tracks].sort((a, b) => a.order - b.order);
+const mediaUrl = (key: string) =>
+  `/media/${key.split("/").map(encodeURIComponent).join("/")}`;
+---
+
+{
+  tracks.length > 0 ? (
+    <ol class="m-0 grid list-none gap-8 p-0">
+      {tracks.map((track) => (
+        <li class="grid items-center gap-6 border-t border-white/10 py-8 md:grid-cols-[minmax(12rem,20rem)_1fr] md:gap-12 lg:gap-16">
+          <img
+            src={mediaUrl(track.artworkKey)}
+            alt={`${track.title} artwork`}
+            width="320"
+            height="320"
+            loading="lazy"
+            class="aspect-square w-full bg-stone-900 object-cover"
+          />
+          <div>
+            <h2 class="mb-4 text-2xl font-semibold">{track.title}</h2>
+            <p class="text-lg leading-8 text-stone-300">{track.description}</p>
+            <audio
+              class="mt-4 w-full"
+              controls
+              preload="none"
+              src={mediaUrl(track.audioKey)}
+            >
+              <a href={mediaUrl(track.audioKey)}>Listen to {track.title}</a>
+            </audio>
+          </div>
+        </li>
+      ))}
+    </ol>
+  ) : (
+    <p class="text-lg leading-8 text-stone-300">
+      No tracks have been published yet.
+    </p>
+  )
+}
