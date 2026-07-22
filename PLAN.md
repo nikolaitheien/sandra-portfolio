@@ -6,13 +6,15 @@ This project is a **portfolio website for a music producer** who specializes in 
 
 The owner (my sister) must be able to **edit all content herself, directly on the live site** — every text field, the track list, and the artwork/audio — through a custom CMS. Editing is triggered by a hidden keyboard shortcut, happens in a right-hand sidebar, and changes go through a **preview → publish** flow that reflects on the public site within seconds (no site rebuild).
 
-The Astro project (React + TS) is already initialized. **Do not scaffold a new project or re-explain install steps.** Start from the existing repo.
+The Astro 7 project (TypeScript + Svelte 5) is already initialized. **Do not scaffold a new project or re-explain install steps.** Start from the existing repo. Styling is strictly Tailwind CSS.
+
+This is a living plan, not a source of versioned configuration. `package.json`, `astro.config.mjs`, and `wrangler.jsonc` are the source of truth for installed versions and Cloudflare wiring. Before changing version-sensitive Astro or Cloudflare code, check the current official docs rather than copying an example from this document blindly.
 
 ### Priorities, in order
 
 1. **The CMS** — this is the hard, interesting part. Get the architecture right first.
 2. **SEO** — public pages must ship fully-rendered HTML. No client-side content fetching on public routes.
-3. **Minimal JS on public pages** — ideally only the cassette-player island + a tiny bootstrap. All CMS JS is deferred.
+3. **Minimal JS on public pages** — ideally only the cassette-player island + a tiny admin loader. All CMS UI code is deferred.
 4. **Small, targeted interactivity** — the cassette player, nothing more.
 5. **Cloudflare free tier** — Workers + D1 + R2 + KV, all within free limits. A portfolio's traffic is trivial for these.
 
@@ -25,15 +27,16 @@ The Astro project (React + TS) is already initialized. **Do not scaffold a new p
 
 ## 1. Stack decisions & rationale
 
-| Choice         | Decision                                                                     | Why                                                                                                                                                                                                                                 |
-| -------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Framework      | **Astro** (`output: 'server'`), React for islands                            | Astro ships zero JS by default and renders real HTML — ideal for SEO. Islands let us confine JS to exactly the cassette player (and the deferred CMS). React because it's already known here.                                       |
-| Rendering mode | **SSR everywhere**, with edge caching on public routes                       | One code path, one source of truth. Public routes are cached at the edge so they're as fast as static and fully crawlable; admin routes bypass the cache to show live drafts.                                                       |
-| Host           | **Cloudflare Workers** (NOT Pages)                                           | Cloudflare is folding Pages into Workers; for new projects in 2026 they recommend Workers-with-static-assets, which serves our static assets and SSR + D1 + R2 as a single deployed unit. Pages still works but is the legacy path. |
-| Data           | **D1** (SQLite) for content, **R2** for audio + artwork, **KV** for sessions | All free-tier. R2 has no egress fees, which matters because we're serving audio.                                                                                                                                                    |
-| ORM            | Optional **Drizzle**; raw D1 is fine given the tiny schema                   | Content is a single JSON document (see §3), so an ORM is not required. Use Drizzle only if you prefer typed queries.                                                                                                                |
-| Validation     | **Zod** schema for the content document                                      | Shared between the renderer and the CMS so preview and published output can never drift in shape.                                                                                                                                   |
-| Routing        | **MPA**: `/` (home), `/tracks`, `/contact` — real routes, not a SPA          | Each page is real HTML at a real URL = best SEO. A SPA would fight priorities 2 and 3.                                                                                                                                              |
+| Choice         | Decision                                                                     | Why                                                                                                                                                                            |
+| -------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Framework      | **Astro 7** (`output: 'server'`), Astro components + **Svelte 5** islands    | Astro renders real HTML with zero framework JS by default. Svelte is used only where stateful client UI is useful: the deferred admin surface and, later, the cassette player. |
+| Rendering mode | **SSR everywhere**, with edge caching on public routes                       | One code path, one source of truth. Public routes are cached at the edge so they're as fast as static and fully crawlable; admin routes bypass the cache to show live drafts.  |
+| Host           | **Cloudflare Workers**                                                       | The current Astro Cloudflare adapter deploys SSR and static assets as one Worker project and integrates directly with D1, R2, KV, and Cloudflare's cache.                      |
+| Data           | **D1** (SQLite) for content, **R2** for audio + artwork, **KV** for sessions | These services fit the architecture and the free-tier target. Re-check current quotas before deployment rather than encoding them as application assumptions.                  |
+| Database API   | **Raw D1 prepared statements**                                               | Content is a single JSON document (see §3), so an ORM adds little value. `loadContent` and `saveContent` are the small typed boundary around D1.                               |
+| Validation     | **Zod via `astro/zod`**                                                      | Shared between the renderer and the CMS so preview and published output cannot drift in shape.                                                                                 |
+| Routing        | **MPA**: `/` (home), `/tracks`, `/contact` — real routes, not a SPA          | Each page is real HTML at a real URL = best SEO. A SPA would fight priorities 2 and 3.                                                                                         |
+| Styling        | **Tailwind CSS only**                                                        | Keep styling colocated and consistent. Do not introduce CSS-in-JS, component-scoped CSS, Sass, or a second styling system.                                                     |
 
 ### On "Path A" vs "the simpler model"
 
@@ -50,19 +53,21 @@ The edge cache is a _disposable performance layer_, never the source of truth. *
 ## 2. High-level request flow
 
 ```
-                       ┌─────────────────────────────────────────┐
-   Visitor (GET)  ───▶  │ middleware: is this an admin session?    │
-                       │  no  → try edge cache (caches.default)    │
-                       │        hit  → return cached HTML          │
-                       │        miss → SSR from D1 'published',    │
-                       │               cache it, return            │
-                       │  yes → SSR from D1 'draft', no-store      │  ◀── admin, live preview
-                       └─────────────────────────────────────────┘
+   Public GET ──▶ Cloudflare CDN cache
+                    hit  ──▶ cached SSR HTML (Worker is not invoked)
+                    miss ──▶ Astro middleware ──▶ D1 `published` ──▶ SSR HTML
+                                │
+                                └─ `context.cache.set(...)` tells the
+                                   Cloudflare cache provider what to store
+
+   Admin GET  ──▶ Astro session in KV ──▶ D1 `draft` ──▶ fresh SSR, no-store
 
    Admin save    ─── PATCH /api/content ──▶ write D1 'draft'
-   Admin publish ─── POST  /api/publish ──▶ copy draft→published, purge cache keys
+   Admin publish ─── POST  /api/publish ──▶ copy draft→published, invalidate public paths
    Media upload  ─── PUT   /api/media   ──▶ store in R2, return key
 ```
+
+The first cache miss and all authenticated requests reach the Worker. Astro 7's cache API and the Cloudflare adapter handle the CDN protocol. In `astro dev`, the API is present but actual route caching is disabled.
 
 Because the **same Astro components** render both states (fed the same-shaped doc as props), what she sees while editing is pixel-identical to what publishes. Keep every render component **data-source-agnostic**: it receives the content doc as props and never fetches on its own.
 
@@ -75,47 +80,51 @@ Given the scale (a portfolio), store the **entire site content as two JSON docum
 ```sql
 -- migrations/0001_content.sql
 CREATE TABLE content (
-  state      TEXT PRIMARY KEY,   -- 'draft' | 'published'
-  doc        TEXT NOT NULL,      -- JSON blob, validated by Zod on read/write
-  updated_at INTEGER NOT NULL
-);
-
-CREATE TABLE users (
-  username   TEXT PRIMARY KEY,
-  pw_hash    TEXT NOT NULL       -- argon2/scrypt hash; never plaintext
+  state TEXT PRIMARY KEY CHECK (state IN ('draft', 'published')),
+  doc TEXT NOT NULL CHECK (json_valid(doc)),
+  updated_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 ```
+
+There is deliberately no users table: this site has one owner and one password. Authentication configuration lives in a Worker secret, not D1.
 
 The `doc` JSON shape (define as a Zod schema in `src/content/schema.ts` and infer the TS type from it):
 
 ```ts
-// src/content/schema.ts
-import { z } from "zod";
+// src/content/schema.ts (abridged)
+import { z } from "astro/zod";
 
-export const Track = z.object({
-  id: z.string(),
-  title: z.string(),
-  description: z.string(),
-  audioKey: z.string(), // R2 object key
-  artworkKey: z.string(), // R2 object key
-  order: z.number(),
-});
+export const TrackSchema = z
+  .object({
+    id: z.string().min(1),
+    title: z.string(),
+    description: z.string(),
+    audioKey: z.string().min(1), // R2 object key
+    artworkKey: z.string().min(1), // R2 object key
+    order: z.number().int().nonnegative(),
+  })
+  .strict();
 
-export const SiteContent = z.object({
-  hero: z.object({ title: z.string(), tagline: z.string() }),
-  about: z.object({ body: z.string() }),
-  tracks: z.array(Track),
-  contact: z.object({
-    email: z.string().email(),
-    links: z.array(z.object({ label: z.string(), url: z.string().url() })),
-  }),
-});
-export type SiteContent = z.infer<typeof SiteContent>;
+export const SiteContentSchema = z
+  .object({
+    hero: z.object({ title: z.string(), tagline: z.string() }).strict(),
+    about: z.object({ body: z.string() }).strict(),
+    tracks: z.array(TrackSchema),
+    contact: z
+      .object({
+        email: z.email(),
+        links: z.array(z.object({ label: z.string(), url: z.url() }).strict()),
+      })
+      .strict(),
+  })
+  .strict();
+export type SiteContent = z.infer<typeof SiteContentSchema>;
 ```
 
 - **Binaries (audio + artwork) live in R2**, referenced by key from the JSON. Never store binaries in D1.
-- On read, `JSON.parse` then `SiteContent.parse(...)` so a malformed doc fails loudly rather than rendering garbage.
-- Serve R2 media either through a Worker route (`/media/[key]`) with long cache headers, or a public R2 bucket binding. Route-through is easier to cache-control and keeps keys tidy.
+- On read, `JSON.parse` then `SiteContentSchema.parse(...)` so a malformed doc fails loudly rather than rendering garbage.
+- `migrations/` is the versioned D1 schema and must be applied locally and in production. `seeds/local.sql` is disposable sample data for local development only and must never be applied to production.
+- Serve R2 media through a Worker route (`/media/[key]`) with appropriate cache headers. The `MEDIA` binding is already reserved, but media upload/serving is not implemented yet.
 
 ---
 
@@ -142,160 +151,221 @@ Per the owner's preference and the PC-only / infrequent-editing reality:
 
 ### 4.3 Cache strategy (free-tier friendly)
 
-Use the **Cache API (`caches.default`)** in middleware, keyed by request URL, rather than relying on `s-maxage` + page rules (which need "Cache Everything" config and are fussier). There are only ~3 public routes, so purging is trivial.
+Use **Astro 7's route cache API** with the Cloudflare adapter's CDN cache provider. This is the current official framework layer over Cloudflare's cache headers and invalidation API, though Astro still documents adapter CDN providers as experimental. Keep cache policy in this one framework-supported layer.
 
-```ts
-// src/middleware.ts  (sketch)
-import { defineMiddleware } from "astro:middleware";
-import { getSession } from "./server/session";
+`astro.config.mjs` enables the provider:
 
-export const onRequest = defineMiddleware(async (ctx, next) => {
-  const { env, ctx: execCtx } = ctx.locals.runtime;
-  const session = await getSession(ctx, env); // reads signed HttpOnly cookie
-  ctx.locals.isAdmin = Boolean(session);
+```js
+import { cacheCloudflare } from "@astrojs/cloudflare/cache";
 
-  const cacheable =
-    !ctx.locals.isAdmin && ctx.request.method === "GET" && !import.meta.env.DEV; // never cache in dev
-
-  if (cacheable) {
-    const cache = caches.default;
-    const hit = await cache.match(ctx.request);
-    if (hit) return hit;
-    const res = await next();
-    if (res.ok) execCtx.waitUntil(cache.put(ctx.request, res.clone()));
-    return res;
-  }
-  // admin (or dev): always fresh, never store
-  const res = await next();
-  if (ctx.locals.isAdmin) res.headers.set("Cache-Control", "private, no-store");
-  return res;
+export default defineConfig({
+  cache: { provider: cacheCloudflare() },
+  // ...Svelte, Tailwind, and the Cloudflare adapter
 });
 ```
 
-On publish, delete the known keys (e.g. `caches.default.delete(new Request(origin + '/'))`, `/tracks`, `/contact`). If routes ever become dynamic, switch to a KV `contentVersion` stamp included in the cache key and bump it on publish.
+Middleware makes only the three public content routes cacheable for 24 hours. Admin, API, error, and all other responses explicitly opt out:
+
+```ts
+// src/middleware.ts
+import { defineMiddleware } from "astro:middleware";
+import { isAdminRequest } from "./server/auth";
+import { isPublicContentPath } from "./server/cache";
+
+const PUBLIC_CACHE_MAX_AGE_SECONDS = 60 * 60 * 24;
+
+function varyOnCookie(response: Response) {
+  const vary = response.headers.get("Vary");
+  const fields = vary?.split(",").map((field) => field.trim().toLowerCase());
+
+  if (!fields?.includes("cookie")) {
+    response.headers.set("Vary", vary ? `${vary}, Cookie` : "Cookie");
+  }
+}
+
+export const onRequest = defineMiddleware(async (context, next) => {
+  context.locals.isAdmin = await isAdminRequest(context);
+  const response = await next();
+  const cacheable =
+    !context.locals.isAdmin &&
+    context.request.method === "GET" &&
+    isPublicContentPath(context.url.pathname) &&
+    response.ok;
+
+  if (cacheable) {
+    context.cache.set({ maxAge: PUBLIC_CACHE_MAX_AGE_SECONDS });
+    varyOnCookie(response);
+  } else {
+    context.cache.set(false);
+  }
+
+  if (context.locals.isAdmin) {
+    response.headers.set("Cache-Control", "private, no-store");
+  }
+
+  return response;
+});
+```
+
+The real middleware merges `Vary: Cookie` safely rather than appending duplicates. On publish, invalidate each value in `PUBLIC_CONTENT_PATHS` with `await context.cache.invalidate({ path })`. Astro's Cloudflare provider automatically associates cached responses with their request path. If the site later gains many content routes, add a shared tag and invalidate that tag instead.
+
+In `astro dev`, `context.cache.enabled` is `false`; `set()` and `invalidate()` are no-ops. Use a production build/preview or a deployed Worker when cache behavior itself needs testing.
 
 ### 4.4 Page loaders read the right state
 
 ```ts
 // in each page's frontmatter
-const { env } = Astro.locals.runtime;
+import { env } from "cloudflare:workers";
+
 const state = Astro.locals.isAdmin ? "draft" : "published";
 const content = await loadContent(env.DB, state); // parse + Zod validate
 // ...render components with `content` as props
 ```
 
+Cloudflare bindings come from `cloudflare:workers`, request metadata from `Astro.request`, and the execution context from `Astro.locals.cfContext` when needed.
+
 ### 4.5 Auth (the `Ctrl+Shift+D` flow)
 
 **The keyboard chord is discovery UX, not security.** The gate is server-side.
 
-- Chord reveals a login modal (part of the deferred admin bundle — see §5).
-- Modal `POST`s to `/api/auth/login`; the Worker verifies the password against `users.pw_hash` (argon2/scrypt via a WASM-friendly lib, or a simple constant-time compare against a hashed secret).
-- On success, set a **signed, HttpOnly, Secure, SameSite=Strict session cookie**, backed by a KV session record (`SESSIONS` binding). Use Astro's sessions API backed by KV, or a signed JWT with short TTL + refresh.
+- There is exactly **one password and no account/username model**. The modal therefore contains one password field.
+- The chord reveals the login modal from the deferred Svelte admin bundle (see §5).
+- `/api/auth/login` verifies the password against the `ADMIN_PASSWORD_HASH` Worker secret. The stored format is PBKDF2-HMAC-SHA-256 with 600,000 iterations, a random 16-byte salt, and a 32-byte derived hash. Verification uses Web Crypto plus a constant-time byte comparison, so there is no password-hashing runtime dependency.
+- `pnpm auth:hash-password` prompts without echo and produces the encoded hash. Put it in `.dev.vars` locally and set `ADMIN_PASSWORD_HASH` as an encrypted Cloudflare secret in production; never commit the value.
+- On success, Astro's Sessions API regenerates the session ID and writes the typed `admin` session value to the Cloudflare adapter's default `SESSION` KV binding. The cookie is HttpOnly, Secure, SameSite=Strict, and expires after 12 hours.
+- `/api/auth/session` reports status, and `/api/auth/logout` destroys the session. Auth responses are `no-store`, and login/logout reject cross-origin requests.
 - **Every** mutating route (`/api/content`, `/api/publish`, `/api/media`) re-validates the session server-side before doing anything. Never trust the client, never gate on the chord.
 
 ---
 
-## 5. Zero-JS-until-admin (deferred CMS bundle)
+## 5. Tiny public loader + deferred Svelte admin bundle
 
-Goal: public visitors download **no CMS JavaScript**. Only a tiny listener ships; the heavy React admin surface is fetched on demand.
+Goal: public visitors download **no Svelte/admin UI code up front**. Only a tiny framework-free listener ships; the Svelte admin surface is fetched on demand.
 
-- A tiny `src/admin/bootstrap.ts` is included once in the base layout. It's a few hundred bytes.
-- It attaches a `keydown` listener for the chord. On match, it **dynamically imports** the admin entry — Vite/Rollup code-splits that into a separate chunk containing React, the sidebar, the auth modal, everything. That chunk is never in the initial page payload.
-- In dev, it auto-mounts admin without the chord (see §6). That branch is dead-code-eliminated from production because `import.meta.env.DEV` is statically `false` in the prod build.
+- `src/admin/loader.ts` is included once by `src/layouts/Layout.astro`. “Loader” is intentional: it only discovers initial auth state, listens for `Ctrl+Shift+D`, and dynamically imports the mount module.
+- `src/admin/mount.ts` is the Svelte boundary. It imports `mount` from Svelte and mounts `AdminShell.svelte` once. Keeping Svelte imports beyond the dynamic boundary prevents framework code from entering the initial public chunk.
+- `AdminShell.svelte` currently owns the single-field login dialog and a fixed admin bar showing **Admin mode**, **Viewing draft**, and **Log out**. The bar is also the natural future home for Save/Publish status and actions.
+- When an authenticated user loads another MPA route, the server writes `data-admin-authenticated="true"` on the mount element. The loader immediately restores the admin shell; the browser can reuse the already-downloaded chunk.
+- In dev, the loader mounts the shell immediately (see §6). `import.meta.env.DEV` branches are eliminated from the production bundle.
 
 ```ts
-// src/admin/bootstrap.ts   (ships to public; tiny)
-if (import.meta.env.DEV) {
-  // Dev: skip the chord + auth, mount admin immediately.
-  import("./mount").then((m) => m.mountDev());
-} else {
-  window.addEventListener("keydown", (e) => {
-    if (e.ctrlKey && e.shiftKey && e.code === "KeyD") {
-      e.preventDefault();
-      import("./mount").then((m) => m.mountAuthGate()); // heavy chunk fetched here, on demand
+// src/admin/loader.ts
+const container = document.querySelector<HTMLElement>("[data-admin-shell]");
+
+if (container) {
+  const initiallyAuthenticated =
+    container.dataset.adminAuthenticated === "true";
+  let adminModule: Promise<typeof import("./mount")> | undefined;
+
+  const showAdmin = async (openLogin: boolean) => {
+    adminModule ??= import("./mount");
+    const { mountAdminShell } = await adminModule;
+    mountAdminShell(container, { initiallyAuthenticated, openLogin });
+  };
+
+  if (import.meta.env.DEV || initiallyAuthenticated) void showAdmin(false);
+
+  window.addEventListener("keydown", (event) => {
+    if (event.ctrlKey && event.shiftKey && event.code === "KeyD") {
+      event.preventDefault();
+      void showAdmin(true);
     }
   });
 }
 ```
 
 ```astro
----
-// src/layouts/Base.astro
----
-
-<!-- ...head, slot, etc... -->
+<!-- src/layouts/Layout.astro -->
+<div
+  data-admin-shell
+  data-admin-authenticated={Astro.locals.isAdmin ? "true" : "false"}
+>
+</div>
 <script>
-  import "../admin/bootstrap";
+  import "../admin/loader";
 </script>
 ```
 
-Result on a public page: **cassette-player island JS + the ~sub-1KB bootstrap.** Nothing else. That satisfies the "minimal JS, load CMS only in admin" requirement. (Absolute zero isn't possible — a listener must exist to catch the chord — but the heavy code is fully deferred.)
+At the current checkpoint, the public loader is roughly 1 KB gzip and the deferred Svelte admin chunk is roughly 15 KB gzip. Recheck build output as the sidebar grows. The future public result is **cassette-player island JS + the tiny loader**; no admin framework code loads until the chord is used or an authenticated session is present.
 
-> Note on MPA navigation: because these are real page loads, admin state is re-established per navigation (the session cookie persists; the admin chunk re-imports but is browser-cached after first load). Given infrequent PC-only editing, this is fine. Only add `<ClientRouter />` (view transitions) if the re-mount feels janky — but note it ships a little JS to public pages, mildly at odds with priority 3.
+> Note on MPA navigation: these are real page loads. The session persists and the admin chunk is browser-cached after first load, so this is acceptable for infrequent PC-only editing. Do not add client-side routing unless a concrete UX problem justifies its public JavaScript cost.
 
 ---
 
 ## 6. Dev mode — must be smooth
 
-This is a priority. The setup below gives full HMR **and** real Cloudflare bindings locally, with no deploy loop.
+This is a priority. Astro 7's Cloudflare adapter uses the Wrangler configuration during `astro dev`, giving HMR and local Cloudflare-compatible bindings without a deploy loop.
 
-### 6.1 Local bindings via `platformProxy`
+### 6.1 Astro 7 + Cloudflare configuration
 
 ```js
 // astro.config.mjs
 import { defineConfig } from "astro/config";
 import cloudflare from "@astrojs/cloudflare";
-import react from "@astrojs/react";
+import { cacheCloudflare } from "@astrojs/cloudflare/cache";
+import svelte from "@astrojs/svelte";
+import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   output: "server",
-  adapter: cloudflare({
-    platformProxy: { enabled: true }, // <-- local D1/R2/KV/Cache under `astro dev`, via Miniflare
-    imageService: "passthrough",
-  }),
-  integrations: [react()],
+  integrations: [svelte()],
+
+  session: {
+    ttl: 60 * 60 * 12,
+    cookie: {
+      name: "sandra-admin",
+      httpOnly: true,
+      secure: true,
+      sameSite: "strict",
+      path: "/",
+      maxAge: 60 * 60 * 12,
+    },
+  },
+
+  cache: { provider: cacheCloudflare() },
+  vite: { plugins: [tailwindcss()] },
+  adapter: cloudflare({ imageService: "passthrough" }),
 });
 ```
 
-With this, `astro dev` exposes the same bindings you'll have in production through `Astro.locals.runtime.env` — D1, R2, KV, and the Cache API all run locally. HMR works normally on `.astro` pages, the cassette React island, and the admin React components.
+During server rendering, import bindings with `import { env } from "cloudflare:workers"`. HMR works for `.astro` files and Svelte components. D1/R2/KV use local emulation and persist under the gitignored `.wrangler/` directory; route caching itself remains disabled in dev by Astro.
 
 ### 6.2 `wrangler.jsonc` bindings
 
 ```jsonc
 {
-  "name": "sister-portfolio",
-  "compatibility_date": "2026-07-22",
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "portfolio",
-      "database_id": "<from wrangler d1 create>",
-    },
-  ],
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "portfolio-media" }],
-  "kv_namespaces": [
-    { "binding": "SESSIONS", "id": "<from wrangler kv namespace create>" },
-  ],
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "sandra-portfolio",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "assets": { "directory": "./dist", "binding": "ASSETS" },
+  "d1_databases": [{ "binding": "DB" }],
+  "r2_buckets": [{ "binding": "MEDIA" }],
+  "kv_namespaces": [{ "binding": "SESSION" }],
+  "secrets": { "required": ["ADMIN_PASSWORD_HASH"] },
 }
 ```
 
-The Astro 6 Cloudflare adapter manages the Worker entry and static-asset wiring itself; keep `wrangler.jsonc` to bindings + name + compat date and confirm exact asset/main handling against the adapter's current docs (this part is version-sensitive).
+This excerpt omits compatibility flags/date and observability only for readability; the checked-in file is authoritative. `SESSION` is the default binding name the Cloudflare adapter expects for Astro Sessions. No remote resource IDs exist yet because nothing has been provisioned in the Cloudflare account. When deployment work begins, use the current adapter/Wrangler provisioning flow and let the real configuration—not placeholders in this plan—record the remote metadata.
 
 ### 6.3 Local D1 + R2 + secrets
 
-- Create + migrate a **local** D1: `wrangler d1 migrations apply portfolio --local` (data lives under `.wrangler/`).
-- **Seed local content** so dev isn't empty: a `scripts/seed.ts` (or a `0002_seed.sql`) that inserts a `draft` and `published` row with sample hero/about/tracks. Commit sample audio/artwork and push them into local R2 on seed.
-- Local secrets in **`.dev.vars`** (gitignored): `SESSION_SECRET`, and a dev admin `PW_HASH`.
+- Apply the versioned schema locally with `pnpm db:migrate:local`. D1 records applied migrations and stores the local database under `.wrangler/`.
+- Seed disposable local content with `pnpm db:seed:local`. `seeds/local.sql` creates draft and published placeholder documents without overwriting existing rows. Seeds are not migrations and do not go to production.
+- Generate a local password hash with `pnpm auth:hash-password`, then put `ADMIN_PASSWORD_HASH` in gitignored `.dev.vars`. There is no separate session secret; Astro Sessions use an opaque session ID and the `SESSION` KV store.
 
-### 6.4 Auto-admin in dev (no chord, no login)
+### 6.4 Auto-admin in dev, with auth still testable
 
-`bootstrap.ts` (§5) auto-mounts admin when `import.meta.env.DEV`. Pair it with a middleware shortcut so dev sessions are always "admin":
+`loader.ts` (§5) auto-mounts admin when `import.meta.env.DEV`. `isAdminRequest()` also treats dev requests as admin, so pages render the draft and caching is disabled:
 
 ```ts
-if (import.meta.env.DEV) ctx.locals.isAdmin = true; // in middleware, before the cache block
+// src/server/auth.ts
+export async function isAdminRequest(context: APIContext) {
+  if (import.meta.env.DEV) return true;
+  return Boolean(await getAdminSession(context.session));
+}
 ```
 
-Both are stripped from production builds. Net effect: run `astro dev`, land on any page already in edit mode, editing writes to local D1, and reloads reflect instantly because the cache block is skipped in dev.
+Net effect: run `astro dev --background`, land on any page in admin mode, and work against local D1/KV/R2. Logout hides the shell for the current page, which makes the real login modal testable; reload/navigation restores dev admin mode. The login endpoint still verifies the hash in `.dev.vars`.
 
 ### 6.5 Typed bindings + scripts
 
@@ -303,53 +373,57 @@ Both are stripped from production builds. Net effect: run `astro dev`, land on a
 // package.json
 {
   "scripts": {
-    "dev": "wrangler types && astro dev",
+    "dev": "astro dev",
     "build": "astro build",
-    "deploy": "astro build && wrangler deploy",
-    "db:migrate:local": "wrangler d1 migrations apply portfolio --local",
-    "db:migrate:remote": "wrangler d1 migrations apply portfolio --remote",
+    "preview": "astro preview",
+    "generate-types": "wrangler types",
+    "auth:hash-password": "node ./scripts/hash-password.mjs",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:seed:local": "wrangler d1 execute DB --local --file=./seeds/local.sql",
   },
 }
 ```
 
-`wrangler types` generates the `Env` type; wire it into `src/env.d.ts` so `Astro.locals.runtime.env` is fully typed:
+Run `pnpm generate-types` whenever `wrangler.jsonc` or declared secrets change. Wrangler writes the generated binding types to `worker-configuration.d.ts`. `src/env.d.ts` only extends Astro-owned application types:
 
 ```ts
 // src/env.d.ts
-type Runtime = import("@astrojs/cloudflare").Runtime<Env>;
 declare namespace App {
-  interface Locals extends Runtime {
+  interface Locals {
     isAdmin: boolean;
+  }
+  interface SessionData {
+    admin: { authenticatedAt: number };
   }
 }
 ```
 
-> Astro 6 runs prerendered pages in the `workerd` runtime during dev. We're fully SSR (`output: 'server'`), so this is a non-issue; if any route ever needs a Node API, use the adapter's `prerenderEnvironment: 'node'` escape hatch.
+On-demand pages run in Cloudflare's `workerd` runtime. Keep runtime code on Web/Workers APIs; the password verifier already uses Web Crypto. The checked-in `nodejs_compat` flag is retained for integration/package compatibility, not as permission to assume a full Node server.
 
 ---
 
 ## 7. The cassette player (interactivity) — keep it separate from the CMS
 
-- Build it as **one React island** (`client:visible` or `client:load`) written in React.
+- Build it as **one Svelte 5 island** (`client:visible` or `client:load`, chosen from the final UX).
 - **Content vs runtime state are different things — keep them apart:**
   - _Which cassettes exist, their titles, audio, artwork_ = CMS content. The player receives a **track manifest as props**, derived from the content doc (`published` in prod, `draft` in admin) — same source-agnostic pattern as everything else.
   - _Which cassette is loaded, playback position, DnD drag state_ = pure client runtime state, held in the island. Never persisted to D1.
-- DnD: a small library (dnd-kit) or native HTML5 DnD. This island is the one legitimate chunk of public JS besides the bootstrap.
+- Prefer pointer events/native platform APIs for drag-and-drop if they remain manageable; only add a small Svelte-compatible library if testing proves it necessary. This island is the one legitimate chunk of public framework JS besides the tiny admin loader.
 
 ---
 
 ## 8. Suggested build order
 
-1. **Bindings + schema**: `wrangler.jsonc`, D1 migration, Zod `SiteContent`, `loadContent`/`saveContent` helpers, seed script. Verify `astro dev` reads local D1.
-2. **Public render**: `/`, `/tracks`, `/contact` as SSR pages rendering from `published`, components take content as props. Confirm HTML is fully rendered (view source) and no client JS ships yet.
-3. **Middleware + caching**: admin detection, edge-cache public GETs, dev bypass. Confirm cold vs warm cache.
-4. **Auth**: `users` table, `/api/auth/login`, KV-backed signed session, server-side guards.
-5. **Deferred admin bundle**: `bootstrap.ts`, chord → auth modal → mount. Confirm public payload has no CMS JS (check the network tab / build output).
+1. [x] **Bindings + schema**: Astro 7/Cloudflare config, `DB`/`MEDIA`/`SESSION` bindings, D1 migration, strict `astro/zod` schemas, `loadContent`/`saveContent`, and local seed. Verified through `astro dev` with local D1.
+2. [x] **Public render**: `/`, `/tracks`, `/contact` as simple SSR pages rendering `published` (or `draft` for admin) through shared Astro components. Tailwind CSS only.
+3. [x] **Middleware + caching**: Astro 7 cache provider, exact public-route allowlist, admin/no-store handling, and dev behavior.
+4. [x] **Single-password auth**: PBKDF2 hash secret, login/session/logout endpoints, Astro Sessions on `SESSION` KV, same-origin checks, and reusable server-side guard.
+5. [x] **Deferred Svelte admin shell**: tiny `loader.ts`, chord → one-field login modal, `mount.ts`, visible admin bar, logout, and dev-mode testing flow. Verified that Svelte stays out of the initial public bundle.
 6. **Sidebar CMS**: read `draft`, edit form per section, `PATCH /api/content`, save-on-blur.
 7. **Media**: `/api/media` upload to R2, `/media/[key]` serving with cache headers, wire into the Tracks editor.
-8. **Publish**: `/api/publish` (copy draft→published + purge cache). End-to-end: edit → see draft → publish → public updates.
-9. **Cassette player island**: manifest from content doc, DnD load, click-to-sample.
-10. **Deploy to Workers**: create remote D1/R2/KV, `db:migrate:remote`, `wrangler secret put SESSION_SECRET` + admin creds, `npm run deploy`, attach custom domain.
+8. **Publish**: `/api/publish` (copy draft→published + invalidate the three public paths through `context.cache.invalidate`). End-to-end: edit → see draft → publish → public updates.
+9. **Cassette player Svelte island**: manifest from content doc, DnD load, click-to-sample.
+10. **Deploy to Workers**: provision remote resources using the current Wrangler/adapter flow, apply D1 migrations remotely, add initial production content deliberately, set the `ADMIN_PASSWORD_HASH` secret, deploy, verify bindings/cache/auth, and attach the custom domain. Do not run the local placeholder seed against production.
 
 ---
 
@@ -361,4 +435,8 @@ declare namespace App {
 - **One rendering path.** Public and admin render through the same components fed the same-shaped doc, so preview can't drift from published.
 - **Public HTML stays dumb.** All editing lives in the sidebar island; don't sprinkle editing hooks into content markup.
 - **Dev-only code must be `import.meta.env.DEV`-gated** so it's stripped from production (auto-admin, cache bypass).
-- **Stay on free tier.** D1/R2/KV/Workers free limits are far above a portfolio's needs; just don't add paid-only features (e.g. Cache Tags — use `caches.default` deletes instead).
+- **Use Astro's APIs at the framework boundary.** In Astro 7 that means `context.cache`, `context.session`, and direct `cloudflare:workers` bindings. Do not build parallel cache or session layers.
+- **One owner means one secret.** Do not add accounts, usernames, a users table, registration, password reset, or roles unless the product requirements genuinely change.
+- **Tailwind CSS only.** Do not introduce another styling system for Astro or Svelte components.
+- **Migrations and seeds have different jobs.** Apply `migrations/` to every D1 environment; use `seeds/local.sql` only to populate disposable local development data.
+- **Stay on free tier.** D1/R2/KV/Workers free limits are ample for this portfolio. Re-check current platform limits and feature availability before adding any new Cloudflare capability.
