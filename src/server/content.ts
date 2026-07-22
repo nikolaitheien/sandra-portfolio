@@ -57,3 +57,15 @@ export async function saveContent(
 
   return content;
 }
+
+export async function hasUnpublishedContent(database: D1Database) {
+  const draft = await loadContent(database, "draft");
+  const published = await loadContent(database, "published");
+
+  return JSON.stringify(draft) !== JSON.stringify(published);
+}
+
+export async function publishContent(database: D1Database) {
+  const draft = await loadContent(database, "draft");
+  return saveContent(database, "published", draft);
+}

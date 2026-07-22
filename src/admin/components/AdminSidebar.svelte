@@ -15,9 +15,11 @@
     currentPage: AdminPage;
     onClose: () => void;
     onStatusChange: (status: SaveStatus) => void;
+    onDraftSaved: () => void;
   }
 
-  let { open, currentPage, onClose, onStatusChange }: Props = $props();
+  let { open, currentPage, onClose, onStatusChange, onDraftSaved }: Props =
+    $props();
   let draft = $state<SiteContent | undefined>();
   let savedSignature = $state("");
   let operation = $state<"loading" | "ready" | "saving" | "error">("loading");
@@ -170,6 +172,7 @@
         savedSignature = JSON.stringify(savedContent);
         hasUnpreviewedChanges = true;
         operation = "ready";
+        onDraftSaved();
       } catch (error) {
         if (error instanceof AdminApiError && error.status === 401) {
           window.location.reload();

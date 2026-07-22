@@ -18,10 +18,6 @@ export async function getAdminSession(session: Session) {
 }
 
 export async function isAdminRequest(context: APIContext) {
-  if (import.meta.env.DEV) {
-    return true;
-  }
-
   return Boolean(await getAdminSession(context.session));
 }
 

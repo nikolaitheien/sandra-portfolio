@@ -30,13 +30,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
     isPublicContentPath(context.url.pathname) &&
     response.ok;
 
-  if (cacheableMedia) {
-    context.cache.set({ maxAge: MEDIA_CACHE_MAX_AGE_SECONDS });
-  } else if (cacheablePage) {
-    context.cache.set({ maxAge: PUBLIC_CACHE_MAX_AGE_SECONDS });
-    varyOnCookie(response);
-  } else {
-    context.cache.set(false);
+  if (context.cache.enabled) {
+    if (cacheableMedia) {
+      context.cache.set({ maxAge: MEDIA_CACHE_MAX_AGE_SECONDS });
+    } else if (cacheablePage) {
+      context.cache.set({ maxAge: PUBLIC_CACHE_MAX_AGE_SECONDS });
+      varyOnCookie(response);
+    } else {
+      context.cache.set(false);
+    }
   }
 
   if (context.locals.isAdmin && !isMediaResponse) {

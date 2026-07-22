@@ -17,7 +17,7 @@ if (container) {
     });
   };
 
-  if (import.meta.env.DEV || initiallyAuthenticated) {
+  if (initiallyAuthenticated) {
     void showAdmin(false);
   }
 

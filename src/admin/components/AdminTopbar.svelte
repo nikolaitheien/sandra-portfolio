@@ -6,8 +6,15 @@
     sidebarOpen: boolean;
     isLoggingOut: boolean;
     logoutError: string;
+    publishError: string;
+    hasUnpublishedChanges: boolean;
+    isCheckingPublishStatus: boolean;
+    isPublishing: boolean;
+    canPublish: boolean;
+    publishDisabledReason: string;
     onToggleSidebar: () => void;
     onUpdatePreview: () => void;
+    onPublish: () => void;
     onLogout: () => void;
   }
 
@@ -16,8 +23,15 @@
     sidebarOpen,
     isLoggingOut,
     logoutError,
+    publishError,
+    hasUnpublishedChanges,
+    isCheckingPublishStatus,
+    isPublishing,
+    canPublish,
+    publishDisabledReason,
     onToggleSidebar,
     onUpdatePreview,
+    onPublish,
     onLogout,
   }: Props = $props();
 </script>
@@ -37,12 +51,15 @@
 
       <span class="hidden text-stone-600 sm:inline" aria-hidden="true">/</span>
       <span
-        class:text-red-300={Boolean(logoutError) || status.kind === "error"}
+        class:text-red-300={Boolean(logoutError || publishError) ||
+          status.kind === "error"}
         class:text-amber-200={status.kind === "dirty"}
         class="hidden truncate text-stone-400 sm:inline"
-        role={logoutError || status.kind === "error" ? "alert" : undefined}
+        role={logoutError || publishError || status.kind === "error"
+          ? "alert"
+          : undefined}
       >
-        {logoutError || status.message}
+        {logoutError || publishError || status.message}
       </span>
     </div>
 
@@ -56,6 +73,22 @@
           Update preview
         </button>
       {/if}
+
+      <button
+        type="button"
+        class="rounded-md border border-amber-300 bg-amber-300 px-3 py-1.5 font-semibold text-stone-950 transition-colors hover:border-amber-200 hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/10 disabled:text-stone-500"
+        disabled={!canPublish}
+        title={publishDisabledReason}
+        onclick={onPublish}
+      >
+        {isCheckingPublishStatus
+          ? "Checking…"
+          : isPublishing
+            ? "Publishing…"
+            : hasUnpublishedChanges || status.kind !== "saved"
+              ? "Publish"
+              : "Published"}
+      </button>
 
       <button
         type="button"

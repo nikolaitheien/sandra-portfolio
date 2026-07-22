@@ -20,6 +20,10 @@ interface MediaResponse {
   media: UploadedMedia;
 }
 
+interface PublishStatusResponse {
+  hasUnpublishedChanges: boolean;
+}
+
 export class AdminApiError extends Error {
   constructor(
     message: string,
@@ -70,6 +74,33 @@ async function requestAdmin(url: string, init: RequestInit) {
   }
 }
 
+async function requestPublishStatus(init?: RequestInit) {
+  const response = await fetch("/api/publish", {
+    credentials: "same-origin",
+    ...init,
+  });
+  const payload = (await response.json().catch(() => undefined)) as
+    PublishStatusResponse | ErrorResponse | undefined;
+
+  if (!response.ok) {
+    throw new AdminApiError(
+      payload && "error" in payload && payload.error
+        ? payload.error
+        : "The publishing request failed.",
+      response.status,
+    );
+  }
+
+  if (!payload || !("hasUnpublishedChanges" in payload)) {
+    throw new AdminApiError(
+      "The publishing request returned an invalid response.",
+      500,
+    );
+  }
+
+  return payload.hasUnpublishedChanges;
+}
+
 export function loadDraft() {
   return requestContent("/api/content");
 }
@@ -80,6 +111,14 @@ export function saveDraft(content: SiteContent) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(content),
   });
+}
+
+export function loadPublishStatus() {
+  return requestPublishStatus();
+}
+
+export function publishDraft() {
+  return requestPublishStatus({ method: "POST" });
 }
 
 export async function uploadMedia(file: File, kind: MediaKind) {

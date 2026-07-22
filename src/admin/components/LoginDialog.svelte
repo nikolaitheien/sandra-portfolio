@@ -4,10 +4,9 @@
   interface Props {
     open: boolean;
     onClose: () => void;
-    onAuthenticated: () => void;
   }
 
-  let { open, onClose, onAuthenticated }: Props = $props();
+  let { open, onClose }: Props = $props();
   let isSubmitting = $state(false);
   let loginError = $state("");
   let password = $state("");
@@ -44,12 +43,7 @@
 
     try {
       await login(password);
-
-      if (import.meta.env.DEV) {
-        onAuthenticated();
-      } else {
-        window.location.reload();
-      }
+      window.location.reload();
     } catch (error) {
       loginError =
         error instanceof AdminApiError && error.status === 401

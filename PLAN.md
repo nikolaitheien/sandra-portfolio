@@ -159,9 +159,10 @@ Per the owner's preference and the PC-only / infrequent-editing reality:
 - **Save** → authenticated `PATCH /api/content` writes the full validated document to `content` row `state='draft'`. The CMS uses one save model only: fields autosave on blur, with status moving through unsaved → saving → saved. Client saves are serialized and coalesced so an older request cannot overwrite a newer edit; the server repeats authoritative Zod validation.
 - **Preview is implicit**: because an authenticated session renders from `draft` with caching disabled, _the admin's normal view of the site IS the preview_. She navigates the real pages and sees her draft. No separate preview mode to build.
 - **Publish** → `POST /api/publish`:
-  1. Copy `draft.doc` → `published.doc` in D1 (single transaction).
-  2. Invalidate the edge cache for the known routes (there are only a few).
+  1. Parse and validate the current draft, then write that exact snapshot to `published` with one atomic D1 upsert.
+  2. Invalidate the edge cache for the known routes (there are only a few and path invalidation is exact-match).
   3. Public visitors now get the new content on next request.
+- The publish button is enabled only for a fully saved draft whose refreshed preview is visible. The CMS compares the normalized draft and published documents when it mounts, so the button correctly survives page reloads and changes to **Published** when there is nothing new.
 - After a save, the topbar conditionally offers **Update preview** only while the visible SSR page is behind the stored draft. It performs a full MPA reload, remounts the authenticated editor, and then disappears. Autosave itself never interrupts editing with a forced reload.
 
 ### 4.3 Cache strategy (free-tier friendly)
@@ -224,7 +225,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
 The real middleware merges `Vary: Cookie` safely rather than appending duplicates. On publish, invalidate each value in `PUBLIC_CONTENT_PATHS` with `await context.cache.invalidate({ path })`. Astro's Cloudflare provider automatically associates cached responses with their request path. If the site later gains many content routes, add a shared tag and invalidate that tag instead.
 
-In `astro dev`, `context.cache.enabled` is `false`; `set()` and `invalidate()` are no-ops. Use a production build/preview or a deployed Worker when cache behavior itself needs testing.
+In `astro dev`, `context.cache.enabled` is `false`. Guard both `set()` and `invalidate()` with that flag: without a provider, `set()` warns and `invalidate()` throws. Publishing still updates local D1 in development; only the edge purge is skipped. Use a production build/preview or a deployed Worker when cache behavior itself needs testing.
 
 ### 4.4 Page loaders read the right state
 
@@ -245,10 +246,10 @@ Cloudflare bindings come from `cloudflare:workers`, request metadata from `Astro
 
 - There is exactly **one password and no account/username model**. The modal therefore contains one password field.
 - The chord reveals the login modal from the deferred Svelte admin bundle (see §5).
-- `/api/auth/login` verifies the password against the `ADMIN_PASSWORD_HASH` Worker secret. The stored format is PBKDF2-HMAC-SHA-256 with 600,000 iterations, a random 16-byte salt, and a 32-byte derived hash. Verification uses Web Crypto plus a constant-time byte comparison, so there is no password-hashing runtime dependency.
-- `pnpm auth:hash-password` prompts without echo and produces the encoded hash. Put it in `.dev.vars` locally and set `ADMIN_PASSWORD_HASH` as an encrypted Cloudflare secret in production; never commit the value.
+- `/api/auth/login` verifies the password against the `ADMIN_PASSWORD_HASH` binding in every environment. The stored format is PBKDF2-HMAC-SHA-256 with 600,000 iterations, a random 16-byte salt, and a 32-byte derived hash. Verification uses Web Crypto plus a constant-time byte comparison, so there is no password-hashing runtime dependency. The gitignored local `.dev.vars` uses a hash for the deliberately simple development password `admin`; production receives a strong, unrelated hash through a Cloudflare secret.
+- `pnpm auth:hash-password` prompts without echo and produces the encoded production hash. Set it as the encrypted `ADMIN_PASSWORD_HASH` Cloudflare secret before deployment; never commit the value.
 - On success, Astro's Sessions API regenerates the session ID and writes the typed `admin` session value to the Cloudflare adapter's default `SESSION` KV binding. The cookie is HttpOnly, Secure, SameSite=Strict, and expires after 12 hours.
-- `/api/auth/session` reports status, and `/api/auth/logout` destroys the session. Auth responses are `no-store`, and login/logout reject cross-origin requests.
+- `/api/auth/logout` destroys the session. Login and logout responses are `no-store` and reject cross-origin requests; authenticated page HTML carries the initial session state to the deferred admin loader, so a separate client-side session-status endpoint is unnecessary.
 - **Every** mutating route (`/api/content`, `/api/publish`, `/api/media`) re-validates the session server-side before doing anything. Never trust the client, never gate on the chord.
 
 ---
@@ -260,9 +261,9 @@ Goal: public visitors download **no Svelte/admin UI code up front**. Only a tiny
 - `src/admin/loader.ts` is included once by `src/layouts/Layout.astro`. “Loader” is intentional: it only discovers initial auth state, listens for `Ctrl+Shift+D`, and dynamically imports the mount module.
 - `src/admin/mount.ts` is the Svelte boundary. It imports `mount` from Svelte and mounts `components/AdminShell.svelte` once. Keeping Svelte imports beyond the dynamic boundary prevents framework code from entering the initial public chunk.
 - `admin/` is a feature folder. `components/AdminShell.svelte` coordinates auth and editor visibility; `AdminTopbar.svelte`, `AdminSidebar.svelte`, and `LoginDialog.svelte` own their UI; `components/forms/` contains one editor per content section; `api.ts` owns admin HTTP calls; and `validation.ts` turns the shared schema into admin-friendly errors.
-- The fixed admin bar shows save/error state, toggles the editor, refreshes the SSR preview after a save, and logs out. Publish controls join it in step 8.
+- The fixed admin bar shows save/publish/error state, toggles the editor, refreshes the SSR preview after a save, publishes the validated draft, and logs out.
 - When an authenticated user loads another MPA route, the server writes `data-admin-authenticated="true"` on the mount element. The loader immediately restores the admin shell; the browser can reuse the already-downloaded chunk.
-- In dev, the loader mounts the shell immediately (see §6). `import.meta.env.DEV` branches are eliminated from the production bundle.
+- Development starts logged out and uses the same password verifier and session-backed login/logout flow as production (see §6). Only the value in the local secret differs.
 
 ```ts
 // src/admin/loader.ts
@@ -285,7 +286,7 @@ if (container) {
     });
   };
 
-  if (import.meta.env.DEV || initiallyAuthenticated) void showAdmin(false);
+  if (initiallyAuthenticated) void showAdmin(false);
 
   window.addEventListener("keydown", (event) => {
     if (event.ctrlKey && event.shiftKey && event.code === "KeyD") {
@@ -338,7 +339,6 @@ export default defineConfig({
     cookie: {
       name: "sandra-admin",
       httpOnly: true,
-      secure: true,
       sameSite: "strict",
       path: "/",
       maxAge: 60 * 60 * 12,
@@ -350,6 +350,8 @@ export default defineConfig({
   adapter: cloudflare({ imageService: "passthrough" }),
 });
 ```
+
+`secure` is intentionally left unset on the session cookie. Astro's current runtime uses a non-Secure cookie for local HTTP development and a Secure cookie in production; explicitly forcing it on would prevent the local browser from retaining the session.
 
 During server rendering, import bindings with `import { env } from "cloudflare:workers"`. HMR works for `.astro` files and Svelte components. D1/R2/KV use local emulation and persist under the gitignored `.wrangler/` directory; the Images binding also has a local implementation that supports the resize and WebP conversion used here. Route caching itself remains disabled in dev by Astro.
 
@@ -375,21 +377,13 @@ This excerpt omits compatibility flags/date and observability only for readabili
 
 - Apply the versioned schema locally with `pnpm db:migrate:local`. D1 records applied migrations and stores the local database under `.wrangler/`.
 - Seed disposable local content with `pnpm db:seed:local`. `seeds/local.sql` creates draft and published placeholder documents without overwriting existing rows. Seeds are not migrations and do not go to production.
-- Generate a local password hash with `pnpm auth:hash-password`, then put `ADMIN_PASSWORD_HASH` in gitignored `.dev.vars`. There is no separate session secret; Astro Sessions use an opaque session ID and the `SESSION` KV store.
+- Gitignored `.dev.vars` supplies `ADMIN_PASSWORD_HASH` locally; this project currently hashes the development-only password `admin`. The `pnpm auth:hash-password` helper deliberately enforces a stronger minimum and is used to generate the unrelated production hash. There is no separate session secret; Astro Sessions use an opaque session ID and the `SESSION` KV store.
 
-### 6.4 Auto-admin in dev, with auth still testable
+### 6.4 Real auth flow in dev
 
-`loader.ts` (§5) auto-mounts admin when `import.meta.env.DEV`. `isAdminRequest()` also treats dev requests as admin, so pages render the draft and caching is disabled:
+Development starts logged out and public SSR reads `published`, exactly like production. Press `Ctrl+Shift+D` and use the password `admin`; the normal PBKDF2 verifier checks its hash from gitignored `.dev.vars`, creates an Astro session, and reloads the page so SSR switches to `draft`. That session persists across MPA navigation. Logout destroys the session and reloads back to the public `published` view, and the site stays logged out across navigation and reloads.
 
-```ts
-// src/server/auth.ts
-export async function isAdminRequest(context: APIContext) {
-  if (import.meta.env.DEV) return true;
-  return Boolean(await getAdminSession(context.session));
-}
-```
-
-Net effect: run `astro dev --background`, land on any page in admin mode, and work against local D1/KV/R2. Logout hides the shell for the current page, which makes the real login modal testable; reload/navigation restores dev admin mode. The login endpoint still verifies the hash in `.dev.vars`.
+There is no development authentication bypass. The local password is intentionally easy because it protects only the local emulator; the production hash must be generated from a strong password with `pnpm auth:hash-password` and stored as a Cloudflare secret.
 
 ### 6.5 Typed bindings + scripts
 
@@ -441,11 +435,11 @@ On-demand pages run in Cloudflare's `workerd` runtime. Keep runtime code on Web/
 1. [x] **Bindings + schema**: Astro 7/Cloudflare config, `DB`/`MEDIA`/`SESSION` bindings, D1 migration, strict `astro/zod` schemas, `loadContent`/`saveContent`, and local seed. Verified through `astro dev` with local D1.
 2. [x] **Public render**: `/`, `/tracks`, `/contact` as simple SSR pages rendering `published` (or `draft` for admin) through shared Astro components. Tailwind CSS only.
 3. [x] **Middleware + caching**: Astro 7 cache provider, exact public-route allowlist, admin/no-store handling, and dev behavior.
-4. [x] **Single-password auth**: PBKDF2 hash secret, login/session/logout endpoints, Astro Sessions on `SESSION` KV, same-origin checks, and reusable server-side guard.
+4. [x] **Single-password auth**: PBKDF2 hash secret, login/logout endpoints, Astro Sessions on `SESSION` KV, same-origin checks, and reusable server-side guard.
 5. [x] **Deferred Svelte admin shell**: tiny `loader.ts`, chord → one-field login modal, `mount.ts`, visible admin bar, logout, and dev-mode testing flow. Verified that Svelte stays out of the initial public bundle.
-6. [x] **Sidebar CMS**: authenticated draft API, modular and route-aware Svelte sidebar/forms, editable page introductions, add/remove/reorder controls, shared-schema validation, serialized save-on-blur, manual save fallback, unsaved-navigation warning, explicit preview refresh, docked desktop layout, and sticky navigation below the admin bar. Verified against local D1 in a real browser.
+6. [x] **Sidebar CMS**: authenticated draft API, modular and route-aware Svelte sidebar/forms, editable page introductions, add/remove/reorder controls, shared-schema validation, serialized save-on-blur, unsaved-navigation warning, conditional preview refresh, docked desktop layout, and sticky navigation below the admin bar. Verified against local D1 in a real browser.
 7. [x] **Media**: authenticated multipart upload, one-time WebP artwork optimization through the Images binding, audio/artwork storage in local or production R2, immutable `/media/[...key]` responses with byte-range support, and reusable upload controls in the Tracks editor.
-8. **Publish**: `/api/publish` (copy draft→published + invalidate the three public paths through `context.cache.invalidate`). End-to-end: edit → see draft → publish → public updates.
+8. [x] **Publish**: authenticated status/publish API, normalized draft comparison, validated snapshot write to `published`, guarded exact-path invalidation for `/`, `/tracks`, and `/contact`, and topbar publishing UX with preview/save safeguards and retryable errors. Verified end-to-end against local D1; production edge invalidation remains part of the deployment check because route caching is disabled in dev.
 9. **Cassette player Svelte island**: manifest from content doc, DnD load, click-to-sample.
 10. **Deploy to Workers**: provision remote resources using the current Wrangler/adapter flow, apply D1 migrations remotely, add initial production content deliberately, set the `ADMIN_PASSWORD_HASH` secret, deploy, verify bindings/cache/auth, and attach the custom domain. Do not run the local placeholder seed against production.
 
@@ -458,7 +452,7 @@ On-demand pages run in Cloudflare's `workerd` runtime. Keep runtime code on Web/
 - **The chord is not auth.** Every mutation re-validates the session server-side.
 - **One rendering path.** Public and admin render through the same components fed the same-shaped doc, so preview can't drift from published.
 - **Public HTML stays dumb.** All editing lives in the sidebar island; don't sprinkle editing hooks into content markup.
-- **Dev-only code must be `import.meta.env.DEV`-gated** so it's stripped from production (auto-admin, cache bypass).
+- **Do not add authentication bypasses for development.** Local auth uses the same hash verifier and session flow as production; only the gitignored secret value is different. Route-cache availability is determined by `context.cache.enabled`.
 - **Use Astro's APIs at the framework boundary.** In Astro 7 that means `context.cache`, `context.session`, and direct `cloudflare:workers` bindings. Do not build parallel cache or session layers.
 - **One owner means one secret.** Do not add accounts, usernames, a users table, registration, password reset, or roles unless the product requirements genuinely change.
 - **Tailwind CSS only.** Do not introduce another styling system for Astro or Svelte components.
