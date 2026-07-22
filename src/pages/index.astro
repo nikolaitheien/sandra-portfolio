@@ -5,7 +5,10 @@ import Hero from "../components/Hero.astro";
 import Layout from "../layouts/Layout.astro";
 import { loadContent } from "../server/content";
 
-const content = await loadContent(env.DB, "published");
+const content = await loadContent(
+  env.DB,
+  Astro.locals.isAdmin ? "draft" : "published",
+);
 ---
 
 <Layout siteTitle={content.hero.title} description={content.hero.tagline}>

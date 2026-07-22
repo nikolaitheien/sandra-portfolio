@@ -4,7 +4,10 @@ import ContactDetails from "../components/ContactDetails.astro";
 import Layout from "../layouts/Layout.astro";
 import { loadContent } from "../server/content";
 
-const content = await loadContent(env.DB, "published");
+const content = await loadContent(
+  env.DB,
+  Astro.locals.isAdmin ? "draft" : "published",
+);
 ---
 
 <Layout
