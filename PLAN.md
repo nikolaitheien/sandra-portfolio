@@ -9,6 +9,7 @@ The owner (my sister) must be able to **edit all content herself, directly on th
 The Astro project (React + TS) is already initialized. **Do not scaffold a new project or re-explain install steps.** Start from the existing repo.
 
 ### Priorities, in order
+
 1. **The CMS** — this is the hard, interesting part. Get the architecture right first.
 2. **SEO** — public pages must ship fully-rendered HTML. No client-side content fetching on public routes.
 3. **Minimal JS on public pages** — ideally only the cassette-player island + a tiny bootstrap. All CMS JS is deferred.
@@ -16,6 +17,7 @@ The Astro project (React + TS) is already initialized. **Do not scaffold a new p
 5. **Cloudflare free tier** — Workers + D1 + R2 + KV, all within free limits. A portfolio's traffic is trivial for these.
 
 ### Non-goals / constraints
+
 - Editing is **PC-only** and **infrequent**. Do not build mobile editing. Do not over-optimize the editing UX for speed of use; clarity and simplicity win.
 - No static-site rebuild-on-publish. Publish is a data operation + cache purge, not a CI build.
 
@@ -23,24 +25,25 @@ The Astro project (React + TS) is already initialized. **Do not scaffold a new p
 
 ## 1. Stack decisions & rationale
 
-| Choice | Decision | Why |
-|---|---|---|
-| Framework | **Astro** (`output: 'server'`), React for islands | Astro ships zero JS by default and renders real HTML — ideal for SEO. Islands let us confine JS to exactly the cassette player (and the deferred CMS). React because it's already known here. |
-| Rendering mode | **SSR everywhere**, with edge caching on public routes | One code path, one source of truth. Public routes are cached at the edge so they're as fast as static and fully crawlable; admin routes bypass the cache to show live drafts. |
-| Host | **Cloudflare Workers** (NOT Pages) | Cloudflare is folding Pages into Workers; for new projects in 2026 they recommend Workers-with-static-assets, which serves our static assets and SSR + D1 + R2 as a single deployed unit. Pages still works but is the legacy path. |
-| Data | **D1** (SQLite) for content, **R2** for audio + artwork, **KV** for sessions | All free-tier. R2 has no egress fees, which matters because we're serving audio. |
-| ORM | Optional **Drizzle**; raw D1 is fine given the tiny schema | Content is a single JSON document (see §3), so an ORM is not required. Use Drizzle only if you prefer typed queries. |
-| Validation | **Zod** schema for the content document | Shared between the renderer and the CMS so preview and published output can never drift in shape. |
-| Routing | **MPA**: `/` (home), `/tracks`, `/contact` — real routes, not a SPA | Each page is real HTML at a real URL = best SEO. A SPA would fight priorities 2 and 3. |
+| Choice         | Decision                                                                     | Why                                                                                                                                                                                                                                 |
+| -------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework      | **Astro** (`output: 'server'`), React for islands                            | Astro ships zero JS by default and renders real HTML — ideal for SEO. Islands let us confine JS to exactly the cassette player (and the deferred CMS). React because it's already known here.                                       |
+| Rendering mode | **SSR everywhere**, with edge caching on public routes                       | One code path, one source of truth. Public routes are cached at the edge so they're as fast as static and fully crawlable; admin routes bypass the cache to show live drafts.                                                       |
+| Host           | **Cloudflare Workers** (NOT Pages)                                           | Cloudflare is folding Pages into Workers; for new projects in 2026 they recommend Workers-with-static-assets, which serves our static assets and SSR + D1 + R2 as a single deployed unit. Pages still works but is the legacy path. |
+| Data           | **D1** (SQLite) for content, **R2** for audio + artwork, **KV** for sessions | All free-tier. R2 has no egress fees, which matters because we're serving audio.                                                                                                                                                    |
+| ORM            | Optional **Drizzle**; raw D1 is fine given the tiny schema                   | Content is a single JSON document (see §3), so an ORM is not required. Use Drizzle only if you prefer typed queries.                                                                                                                |
+| Validation     | **Zod** schema for the content document                                      | Shared between the renderer and the CMS so preview and published output can never drift in shape.                                                                                                                                   |
+| Routing        | **MPA**: `/` (home), `/tracks`, `/contact` — real routes, not a SPA          | Each page is real HTML at a real URL = best SEO. A SPA would fight priorities 2 and 3.                                                                                                                                              |
 
 ### On "Path A" vs "the simpler model"
+
 Earlier we discussed Path A (static public / SSR edit) vs a simpler SSR-with-caching model. **They are the same design once framed correctly**, so there's no conflict:
 
 - **Public = the `published` content, served SSR and cached at the edge** → behaves like a static site.
 - **Admin = the `draft` content, served SSR with caching disabled** → live editing surface.
 - **Publish = copy `draft` → `published` in D1, then purge the edge cache.** No rebuild.
 
-The edge cache is a *disposable performance layer*, never the source of truth. **Do not treat "what's in cache" as "what's published"** — Cloudflare can evict cache entries at any time regardless of TTL. D1 holds both states; the cache just mirrors `published`.
+The edge cache is a _disposable performance layer_, never the source of truth. **Do not treat "what's in cache" as "what's published"** — Cloudflare can evict cache entries at any time regardless of TTL. D1 holds both states; the cache just mirrors `published`.
 
 ---
 
@@ -87,22 +90,25 @@ The `doc` JSON shape (define as a Zod schema in `src/content/schema.ts` and infe
 
 ```ts
 // src/content/schema.ts
-import { z } from 'zod';
+import { z } from "zod";
 
 export const Track = z.object({
   id: z.string(),
   title: z.string(),
   description: z.string(),
-  audioKey: z.string(),      // R2 object key
-  artworkKey: z.string(),    // R2 object key
+  audioKey: z.string(), // R2 object key
+  artworkKey: z.string(), // R2 object key
   order: z.number(),
 });
 
 export const SiteContent = z.object({
-  hero:    z.object({ title: z.string(), tagline: z.string() }),
-  about:   z.object({ body: z.string() }),
-  tracks:  z.array(Track),
-  contact: z.object({ email: z.string().email(), links: z.array(z.object({ label: z.string(), url: z.string().url() })) }),
+  hero: z.object({ title: z.string(), tagline: z.string() }),
+  about: z.object({ body: z.string() }),
+  tracks: z.array(Track),
+  contact: z.object({
+    email: z.string().email(),
+    links: z.array(z.object({ label: z.string(), url: z.string().url() })),
+  }),
 });
 export type SiteContent = z.infer<typeof SiteContent>;
 ```
@@ -116,6 +122,7 @@ export type SiteContent = z.infer<typeof SiteContent>;
 ## 4. THE CMS (the core of this build)
 
 ### 4.1 Editing surface: right-hand sidebar
+
 Per the owner's preference and the PC-only / infrequent-editing reality:
 
 - One **right-hand sidebar** overlay, shown only in admin mode. No inline `contentEditable`, no popovers.
@@ -124,8 +131,9 @@ Per the owner's preference and the PC-only / infrequent-editing reality:
 - **Optional nicety (no JS cost):** put `data-cms="hero.title"` attributes on rendered elements. Clicking an element in admin mode scrolls the sidebar to that field. The attributes are inert HTML and ship nothing extra to the public build.
 
 ### 4.2 Save / Preview / Publish flow
+
 - **Save** → `PATCH /api/content` writes the full (validated) doc to `content` row `state='draft'`. Debounce/save-on-blur; optionally autosave.
-- **Preview is implicit**: because an authenticated session renders from `draft` with caching disabled, *the admin's normal view of the site IS the preview*. She navigates the real pages and sees her draft. No separate preview mode to build.
+- **Preview is implicit**: because an authenticated session renders from `draft` with caching disabled, _the admin's normal view of the site IS the preview_. She navigates the real pages and sees her draft. No separate preview mode to build.
 - **Publish** → `POST /api/publish`:
   1. Copy `draft.doc` → `published.doc` in D1 (single transaction).
   2. Purge the edge cache for the known routes (there are only a few).
@@ -133,22 +141,21 @@ Per the owner's preference and the PC-only / infrequent-editing reality:
 - After a save, to reflect changes in her admin view, do a lightweight re-fetch of the current route (soft reload) — the SSR re-renders from `draft`. Since editing is infrequent, a quick reload-after-save is fine and keeps the public render logic untouched.
 
 ### 4.3 Cache strategy (free-tier friendly)
+
 Use the **Cache API (`caches.default`)** in middleware, keyed by request URL, rather than relying on `s-maxage` + page rules (which need "Cache Everything" config and are fussier). There are only ~3 public routes, so purging is trivial.
 
 ```ts
 // src/middleware.ts  (sketch)
-import { defineMiddleware } from 'astro:middleware';
-import { getSession } from './server/session';
+import { defineMiddleware } from "astro:middleware";
+import { getSession } from "./server/session";
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
   const { env, ctx: execCtx } = ctx.locals.runtime;
-  const session = await getSession(ctx, env);       // reads signed HttpOnly cookie
+  const session = await getSession(ctx, env); // reads signed HttpOnly cookie
   ctx.locals.isAdmin = Boolean(session);
 
   const cacheable =
-    !ctx.locals.isAdmin &&
-    ctx.request.method === 'GET' &&
-    !import.meta.env.DEV;                            // never cache in dev
+    !ctx.locals.isAdmin && ctx.request.method === "GET" && !import.meta.env.DEV; // never cache in dev
 
   if (cacheable) {
     const cache = caches.default;
@@ -160,7 +167,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   }
   // admin (or dev): always fresh, never store
   const res = await next();
-  if (ctx.locals.isAdmin) res.headers.set('Cache-Control', 'private, no-store');
+  if (ctx.locals.isAdmin) res.headers.set("Cache-Control", "private, no-store");
   return res;
 });
 ```
@@ -172,12 +179,13 @@ On publish, delete the known keys (e.g. `caches.default.delete(new Request(origi
 ```ts
 // in each page's frontmatter
 const { env } = Astro.locals.runtime;
-const state = Astro.locals.isAdmin ? 'draft' : 'published';
-const content = await loadContent(env.DB, state);   // parse + Zod validate
+const state = Astro.locals.isAdmin ? "draft" : "published";
+const content = await loadContent(env.DB, state); // parse + Zod validate
 // ...render components with `content` as props
 ```
 
 ### 4.5 Auth (the `Ctrl+Shift+D` flow)
+
 **The keyboard chord is discovery UX, not security.** The gate is server-side.
 
 - Chord reveals a login modal (part of the deferred admin bundle — see §5).
@@ -199,12 +207,12 @@ Goal: public visitors download **no CMS JavaScript**. Only a tiny listener ships
 // src/admin/bootstrap.ts   (ships to public; tiny)
 if (import.meta.env.DEV) {
   // Dev: skip the chord + auth, mount admin immediately.
-  import('./mount').then((m) => m.mountDev());
+  import("./mount").then((m) => m.mountDev());
 } else {
-  window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.shiftKey && e.code === 'KeyD') {
+  window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey && e.shiftKey && e.code === "KeyD") {
       e.preventDefault();
-      import('./mount').then((m) => m.mountAuthGate());  // heavy chunk fetched here, on demand
+      import("./mount").then((m) => m.mountAuthGate()); // heavy chunk fetched here, on demand
     }
   });
 }
@@ -214,8 +222,11 @@ if (import.meta.env.DEV) {
 ---
 // src/layouts/Base.astro
 ---
+
 <!-- ...head, slot, etc... -->
-<script>import '../admin/bootstrap';</script>
+<script>
+  import "../admin/bootstrap";
+</script>
 ```
 
 Result on a public page: **cassette-player island JS + the ~sub-1KB bootstrap.** Nothing else. That satisfies the "minimal JS, load CMS only in admin" requirement. (Absolute zero isn't possible — a listener must exist to catch the chord — but the heavy code is fully deferred.)
@@ -229,17 +240,18 @@ Result on a public page: **cassette-player island JS + the ~sub-1KB bootstrap.**
 This is a priority. The setup below gives full HMR **and** real Cloudflare bindings locally, with no deploy loop.
 
 ### 6.1 Local bindings via `platformProxy`
+
 ```js
 // astro.config.mjs
-import { defineConfig } from 'astro/config';
-import cloudflare from '@astrojs/cloudflare';
-import react from '@astrojs/react';
+import { defineConfig } from "astro/config";
+import cloudflare from "@astrojs/cloudflare";
+import react from "@astrojs/react";
 
 export default defineConfig({
-  output: 'server',
+  output: "server",
   adapter: cloudflare({
-    platformProxy: { enabled: true },   // <-- local D1/R2/KV/Cache under `astro dev`, via Miniflare
-    imageService: 'passthrough',
+    platformProxy: { enabled: true }, // <-- local D1/R2/KV/Cache under `astro dev`, via Miniflare
+    imageService: "passthrough",
   }),
   integrations: [react()],
 });
@@ -248,46 +260,63 @@ export default defineConfig({
 With this, `astro dev` exposes the same bindings you'll have in production through `Astro.locals.runtime.env` — D1, R2, KV, and the Cache API all run locally. HMR works normally on `.astro` pages, the cassette React island, and the admin React components.
 
 ### 6.2 `wrangler.jsonc` bindings
+
 ```jsonc
 {
   "name": "sister-portfolio",
   "compatibility_date": "2026-07-22",
-  "d1_databases": [{ "binding": "DB", "database_name": "portfolio", "database_id": "<from wrangler d1 create>" }],
-  "r2_buckets":   [{ "binding": "MEDIA", "bucket_name": "portfolio-media" }],
-  "kv_namespaces":[{ "binding": "SESSIONS", "id": "<from wrangler kv namespace create>" }]
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "portfolio",
+      "database_id": "<from wrangler d1 create>",
+    },
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "portfolio-media" }],
+  "kv_namespaces": [
+    { "binding": "SESSIONS", "id": "<from wrangler kv namespace create>" },
+  ],
 }
 ```
+
 The Astro 6 Cloudflare adapter manages the Worker entry and static-asset wiring itself; keep `wrangler.jsonc` to bindings + name + compat date and confirm exact asset/main handling against the adapter's current docs (this part is version-sensitive).
 
 ### 6.3 Local D1 + R2 + secrets
+
 - Create + migrate a **local** D1: `wrangler d1 migrations apply portfolio --local` (data lives under `.wrangler/`).
 - **Seed local content** so dev isn't empty: a `scripts/seed.ts` (or a `0002_seed.sql`) that inserts a `draft` and `published` row with sample hero/about/tracks. Commit sample audio/artwork and push them into local R2 on seed.
 - Local secrets in **`.dev.vars`** (gitignored): `SESSION_SECRET`, and a dev admin `PW_HASH`.
 
 ### 6.4 Auto-admin in dev (no chord, no login)
+
 `bootstrap.ts` (§5) auto-mounts admin when `import.meta.env.DEV`. Pair it with a middleware shortcut so dev sessions are always "admin":
+
 ```ts
-if (import.meta.env.DEV) ctx.locals.isAdmin = true;   // in middleware, before the cache block
+if (import.meta.env.DEV) ctx.locals.isAdmin = true; // in middleware, before the cache block
 ```
+
 Both are stripped from production builds. Net effect: run `astro dev`, land on any page already in edit mode, editing writes to local D1, and reloads reflect instantly because the cache block is skipped in dev.
 
 ### 6.5 Typed bindings + scripts
+
 ```jsonc
 // package.json
 {
   "scripts": {
-    "dev":    "wrangler types && astro dev",
-    "build":  "astro build",
+    "dev": "wrangler types && astro dev",
+    "build": "astro build",
     "deploy": "astro build && wrangler deploy",
-    "db:migrate:local":  "wrangler d1 migrations apply portfolio --local",
-    "db:migrate:remote": "wrangler d1 migrations apply portfolio --remote"
-  }
+    "db:migrate:local": "wrangler d1 migrations apply portfolio --local",
+    "db:migrate:remote": "wrangler d1 migrations apply portfolio --remote",
+  },
 }
 ```
+
 `wrangler types` generates the `Env` type; wire it into `src/env.d.ts` so `Astro.locals.runtime.env` is fully typed:
+
 ```ts
 // src/env.d.ts
-type Runtime = import('@astrojs/cloudflare').Runtime<Env>;
+type Runtime = import("@astrojs/cloudflare").Runtime<Env>;
 declare namespace App {
   interface Locals extends Runtime {
     isAdmin: boolean;
@@ -303,8 +332,8 @@ declare namespace App {
 
 - Build it as **one React island** (`client:visible` or `client:load`) written in React.
 - **Content vs runtime state are different things — keep them apart:**
-  - *Which cassettes exist, their titles, audio, artwork* = CMS content. The player receives a **track manifest as props**, derived from the content doc (`published` in prod, `draft` in admin) — same source-agnostic pattern as everything else.
-  - *Which cassette is loaded, playback position, DnD drag state* = pure client runtime state, held in the island. Never persisted to D1.
+  - _Which cassettes exist, their titles, audio, artwork_ = CMS content. The player receives a **track manifest as props**, derived from the content doc (`published` in prod, `draft` in admin) — same source-agnostic pattern as everything else.
+  - _Which cassette is loaded, playback position, DnD drag state_ = pure client runtime state, held in the island. Never persisted to D1.
 - DnD: a small library (dnd-kit) or native HTML5 DnD. This island is the one legitimate chunk of public JS besides the bootstrap.
 
 ---

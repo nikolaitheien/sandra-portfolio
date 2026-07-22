@@ -1,6 +1,6 @@
-import { SiteContentSchema, type SiteContent } from '../content/schema';
+import { SiteContentSchema, type SiteContent } from "../content/schema";
 
-export const CONTENT_STATES = ['draft', 'published'] as const;
+export const CONTENT_STATES = ["draft", "published"] as const;
 
 export type ContentState = (typeof CONTENT_STATES)[number];
 
@@ -10,10 +10,10 @@ interface ContentRow {
 
 export async function loadContent(
   database: D1Database,
-  state: ContentState
+  state: ContentState,
 ): Promise<SiteContent> {
   const row = await database
-    .prepare('SELECT doc FROM content WHERE state = ?1')
+    .prepare("SELECT doc FROM content WHERE state = ?1")
     .bind(state)
     .first<ContentRow>();
 
@@ -27,7 +27,7 @@ export async function loadContent(
     document = JSON.parse(row.doc);
   } catch (error) {
     throw new Error(`Content state "${state}" contains invalid JSON.`, {
-      cause: error
+      cause: error,
     });
   }
 
@@ -37,7 +37,7 @@ export async function loadContent(
 export async function saveContent(
   database: D1Database,
   state: ContentState,
-  input: unknown
+  input: unknown,
 ): Promise<SiteContent> {
   const content = SiteContentSchema.parse(input);
   const result = await database
@@ -46,7 +46,7 @@ export async function saveContent(
        VALUES (?1, ?2, unixepoch())
        ON CONFLICT(state) DO UPDATE SET
          doc = excluded.doc,
-         updated_at = excluded.updated_at`
+         updated_at = excluded.updated_at`,
     )
     .bind(state, JSON.stringify(content))
     .run();
