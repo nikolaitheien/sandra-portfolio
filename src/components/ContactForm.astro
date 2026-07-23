@@ -13,13 +13,20 @@ interface Props {
     Record<"name" | "phone" | "email" | "description" | "form", string>
   >;
   status: "idle" | "success" | "error";
+  turnstileSiteKey: string;
 }
 
-const { values, errors, status } = Astro.props;
+const { values, errors, status, turnstileSiteKey } = Astro.props;
 
 const inputClass =
   "w-full rounded-lg border border-white/10 bg-stone-950 px-4 py-3 text-base text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15";
 ---
+
+<script
+  is:inline
+  src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+  async
+  defer></script>
 
 <div class="max-w-xl">
   <div
@@ -161,6 +168,13 @@ const inputClass =
         </p>
       </label>
 
+      <div
+        class="cf-turnstile"
+        data-sitekey={turnstileSiteKey}
+        data-action="turnstile-spin-v2"
+      >
+      </div>
+
       <button
         type="submit"
         id="contact-submit"
@@ -267,6 +281,10 @@ const inputClass =
         form.removeAttribute("aria-busy");
         submitSpinner.classList.add("hidden");
         submitLabel.textContent = "Send message";
+        // A Turnstile token is single-use; reset so a retry gets a fresh one.
+        (
+          window as unknown as { turnstile?: { reset: () => void } }
+        ).turnstile?.reset();
       }
     });
   }

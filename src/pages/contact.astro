@@ -10,6 +10,7 @@ import {
 import { loadContent } from "../server/content";
 import { notifyContactSubmission } from "../server/discord";
 import { isSameOriginRequest, jsonNoStore } from "../server/response";
+import { verifyTurnstileToken } from "../server/turnstile";
 
 const content = await loadContent(
   env.DB,
@@ -67,10 +68,28 @@ if (Astro.request.method === "POST") {
       };
 
       const honeypot = formData.get("website");
+      const turnstileToken = formData.get("cf-turnstile-response");
+
+      let turnstileVerified = false;
+      if (typeof turnstileToken === "string" && turnstileToken) {
+        try {
+          turnstileVerified = await verifyTurnstileToken(
+            env.TURNSTILE_SECRET,
+            turnstileToken,
+            Astro.request.headers.get("CF-Connecting-IP"),
+          );
+        } catch (error) {
+          console.error("Turnstile verification request failed.", error);
+        }
+      }
 
       if (typeof honeypot === "string" && honeypot.length > 0) {
         formStatus = "success";
         formValues = { name: "", phone: "", email: "", description: "" };
+      } else if (!turnstileVerified) {
+        formStatus = "error";
+        formErrors = { form: "Verification failed. Please try again." };
+        responseStatus = 403;
       } else {
         const parsed = ContactFormSchema.safeParse(formValues);
 
@@ -131,7 +150,12 @@ if (Astro.request.method === "POST") {
     }
   </header>
   <div class="grid gap-16 lg:grid-cols-[minmax(0,1fr)_auto]">
-    <ContactForm values={formValues} errors={formErrors} status={formStatus} />
+    <ContactForm
+      values={formValues}
+      errors={formErrors}
+      status={formStatus}
+      turnstileSiteKey={env.TURNSTILE_SITE_KEY}
+    />
     <div>
       <p class="mb-4 text-sm text-stone-400">Prefer to reach out directly?</p>
       <ContactDetails contact={content.contact} />

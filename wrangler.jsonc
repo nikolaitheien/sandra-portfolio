@@ -8,10 +8,15 @@
   "vars": {
     "ACCESS_TEAM_DOMAIN": "https://white-tree-326b.cloudflareaccess.com",
     "ADMIN_EMAILS": "nikolaitheien@gmail.com,sandra.kivijervi@gmail.com",
-    "POLICY_AUD": "a4219d98a62057cd703a3d2d8376c836f9d24fb510137629eec193364a308e8f"
+    "POLICY_AUD": "a4219d98a62057cd703a3d2d8376c836f9d24fb510137629eec193364a308e8f",
+    // Public Turnstile site key for the contact form widget. Registered
+    // domains: localhost, 127.0.0.1, sandra-portfolio.nikolaitheien.workers.dev.
+    // Update the widget's domain list (Cloudflare dashboard, or `wrangler
+    // turnstile widget update`) once a custom domain is attached.
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAD8OCsT1-QNCU0gC"
   },
   "secrets": {
-    "required": ["DISCORD_WEBHOOK_URL"]
+    "required": ["DISCORD_WEBHOOK_URL", "TURNSTILE_SECRET"]
   },
   "assets": {
     "directory": "./dist",
