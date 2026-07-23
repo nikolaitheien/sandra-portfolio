@@ -10,13 +10,13 @@ export default defineConfig({
   integrations: [svelte()],
 
   session: {
-    ttl: 60 * 60 * 12,
+    ttl: 60 * 60 * 24,
     cookie: {
       name: "sandra-admin",
       httpOnly: true,
       sameSite: "strict",
       path: "/",
-      maxAge: 60 * 60 * 12,
+      maxAge: 60 * 60 * 24,
     },
   },
 

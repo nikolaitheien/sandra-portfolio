@@ -8,36 +8,45 @@ The core application architecture is complete. Main remaining areas:
 - the cassette-player Svelte island and interaction design
 - accessibility review and keyboard/screen-reader testing
 - centralized SEO polish: canonical URL, Open Graph, structured data, sitemap, and robots policy
-- production Cloudflare provisioning and deployment
+- production-domain configuration and launch hardening
 
 Preserve the existing SSR/CMS/cache architecture while completing these areas.
 
-## Production deployment checklist
+## Deployment status
 
-Production resources have not been provisioned. Consult current Astro Cloudflare adapter and Wrangler documentation before deployment.
+The Workers preview is provisioned at
+`sandra-portfolio.nikolaitheien.workers.dev`. Its D1, R2, KV, Images, assets,
+and Cron bindings are recorded in `wrangler.jsonc`; its D1 migrations and
+minimal preview content have been applied.
 
-1. Authenticate Wrangler with the intended Cloudflare account.
-2. Deploy through Wrangler automatic provisioning for the declared D1, R2, KV,
-   and Images binding stubs.
-3. Review the real resource metadata Wrangler writes to `wrangler.jsonc`; never
-   add placeholder IDs.
-4. Regenerate binding types if configuration changed.
-5. Apply all D1 migrations remotely.
-6. Initialize production `draft` and `published` deliberately. Never run `seeds/local.sql` remotely.
-7. Attach the custom domain that will host the public site.
-8. Create a Cloudflare Access self-hosted application protecting only
-   `/admin`, with email one-time PIN enabled.
-9. Add both administrator emails to the Access Allow policy and to the
-   comma-separated `ADMIN_EMAILS` value in `wrangler.jsonc`.
-10. Copy the Access team domain into `ACCESS_TEAM_DOMAIN` and the application's
-    audience tag into `POLICY_AUD` in the Worker dashboard. `keep_vars` preserves
-    these dashboard values across Wrangler deployments.
-11. Build and deploy the Worker/assets.
-12. Verify bindings, SSR, Access authentication, draft isolation, uploads,
-    media byte ranges, publishing, and cache invalidation.
-13. Invoke or observe the scheduled cleanup after migrations are applied and
-    confirm that its log reports a successful scan.
-14. Complete canonical/social/sitemap metadata against the real origin.
+Cloudflare Access must target only `/admin`. Public portfolio routes remain
+anonymous, while `/admin` validates Access and creates the application's
+KV-backed session. The Access and application sessions both last 24 hours.
+
+Cloudflare Workers Builds deploys pushes to `main` from the GitHub repository.
+The build command is `pnpm build` and the deploy command is
+`pnpm exec wrangler deploy`.
+
+D1 migrations are intentionally not part of the ordinary deploy command.
+Before deploying code that depends on a new migration, apply it explicitly:
+
+```sh
+pnpm exec wrangler d1 migrations apply DB --remote
+```
+
+## Remaining launch checklist
+
+1. Add the second administrator email to both the Access Allow policy and the
+   comma-separated `ADMIN_EMAILS` value.
+2. Attach the custom domain that will host the public site.
+3. Update the Access application hostname while preserving its `/admin` path,
+   One-time PIN identity provider, email policy, audience, and 24-hour session.
+4. Replace temporary preview content with the intended launch content.
+5. Verify bindings, SSR, Access authentication, draft isolation, uploads,
+   media byte ranges, publishing, and cache invalidation.
+6. Invoke or observe the scheduled cleanup and confirm that its log reports a
+   successful scan.
+7. Complete canonical/social/sitemap metadata against the real origin.
 
 Never commit production secrets or assume `.wrangler` resources correspond to remote resources.
 
@@ -60,6 +69,6 @@ Verify at least:
 - public content query strings redirect to the clean canonical path
 - security headers are present without blocking the admin bundle or media
 - the R2 cleanup Cron scans successfully and retains referenced objects
-- no `.dev.vars`, local seed data, or local resource identifiers were deployed
+- no `.dev.vars`, local seed data, or local-only resource identifiers were deployed
 
 Actual Cloudflare edge behavior cannot be proven by `astro dev`; test it on the deployed Worker.

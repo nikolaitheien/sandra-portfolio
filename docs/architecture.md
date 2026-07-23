@@ -105,13 +105,14 @@ Runtime bindings are imported from `cloudflare:workers`.
 | `ACCESS_TEAM_DOMAIN` | Worker variable   | Access token issuer and signing keys |
 | `POLICY_AUD`         | Worker variable   | Access application audience          |
 
-No production resources are assumed to exist before deployment. Do not invent resource IDs or treat local `.wrangler` state as remote state.
+The preview deployment's production resource IDs are recorded in
+`wrangler.jsonc`. Do not invent resource IDs or treat local `.wrangler` state
+as remote state.
 
 After changing bindings, regenerate types with `pnpm generate-types`.
 
-The binding stubs in `wrangler.jsonc` intentionally use Wrangler automatic
-provisioning. The first deployment creates the production resources and updates
-the local configuration with their identifiers.
+The resources were initially created with Wrangler automatic provisioning.
+Future deployments reuse the identifiers committed in `wrangler.jsonc`.
 
 The Worker also runs a daily Cron Trigger. It compares R2 objects with media
 referenced by both content states and tracks unreferenced objects in D1. An

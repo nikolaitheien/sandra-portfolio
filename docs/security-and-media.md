@@ -30,7 +30,10 @@ cleared. Local logout only needs to destroy the Astro session.
 
 There is no client session-status endpoint. Authenticated SSR writes initial state into the admin mount element; the deferred loader uses that to restore the shell after navigation.
 
-The session cookie is HttpOnly and SameSite=Strict with a 12-hour lifetime. Its `secure` option is intentionally omitted so Astro selects local-development versus production behavior correctly.
+The session cookie is HttpOnly and SameSite=Strict with a 24-hour lifetime,
+matching the Cloudflare Access application session. Its `secure` option is
+intentionally omitted so Astro selects local-development versus production
+behavior correctly.
 
 ## Protected API rules
 

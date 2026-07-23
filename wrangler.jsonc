@@ -6,7 +6,9 @@
   "main": "./src/worker.ts",
   "keep_vars": true,
   "vars": {
-    "ADMIN_EMAILS": "nikolaitheien@gmail.com"
+    "ACCESS_TEAM_DOMAIN": "https://white-tree-326b.cloudflareaccess.com",
+    "ADMIN_EMAILS": "nikolaitheien@gmail.com",
+    "POLICY_AUD": "a4219d98a62057cd703a3d2d8376c836f9d24fb510137629eec193364a308e8f"
   },
   "assets": {
     "directory": "./dist",
@@ -14,12 +16,16 @@
   },
   "d1_databases": [
     {
-      "binding": "DB"
+      "binding": "DB",
+      "database_name": "sandra-portfolio-db",
+      "database_id": "049fcfbf-8946-45c4-b572-e7ab1c75add0",
+      "migrations_dir": "migrations"
     }
   ],
   "r2_buckets": [
     {
-      "binding": "MEDIA"
+      "binding": "MEDIA",
+      "bucket_name": "sandra-portfolio-media"
     }
   ],
   "images": {
@@ -27,7 +33,8 @@
   },
   "kv_namespaces": [
     {
-      "binding": "SESSION"
+      "binding": "SESSION",
+      "id": "eee522935f6c4f238436320628817a0f"
     }
   ],
   "triggers": {
