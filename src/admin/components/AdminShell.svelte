@@ -17,7 +17,17 @@
 
   let { initiallyAuthenticated, currentPage }: Props = $props();
   const isAuthenticated = untrack(() => initiallyAuthenticated);
-  let isSidebarOpen = $state(true);
+  const SIDEBAR_STORAGE_KEY = "admin-sidebar-open";
+
+  function readStoredSidebarOpen() {
+    try {
+      return sessionStorage.getItem(SIDEBAR_STORAGE_KEY) !== "closed";
+    } catch {
+      return true;
+    }
+  }
+
+  let isSidebarOpen = $state(readStoredSidebarOpen());
   let isLoggingOut = $state(false);
   let logoutError = $state("");
   let publishOperation = $state<"loading" | "ready" | "publishing" | "error">(
@@ -56,6 +66,17 @@
 
   onMount(() => {
     if (isAuthenticated) void refreshPublishStatus();
+  });
+
+  $effect(() => {
+    try {
+      sessionStorage.setItem(
+        SIDEBAR_STORAGE_KEY,
+        isSidebarOpen ? "open" : "closed",
+      );
+    } catch {
+      // Ignore storage errors (e.g. private browsing).
+    }
   });
 
   $effect(() => {
@@ -100,7 +121,10 @@
       if (import.meta.env.DEV) {
         window.location.reload();
       } else {
-        window.location.assign("/cdn-cgi/access/logout");
+        await fetch("/cdn-cgi/access/logout", {
+          credentials: "same-origin",
+        }).catch(() => {});
+        window.location.assign("/");
       }
     } catch {
       logoutError = "Couldn't log out. Try again.";

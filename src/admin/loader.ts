@@ -21,7 +21,7 @@ if (container) {
   }
 
   window.addEventListener("keydown", (event) => {
-    if (event.ctrlKey && event.shiftKey && event.code === "KeyD") {
+    if (event.ctrlKey && event.shiftKey && event.code === "KeyL") {
       event.preventDefault();
 
       if (initiallyAuthenticated) {

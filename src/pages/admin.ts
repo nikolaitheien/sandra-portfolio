@@ -6,7 +6,7 @@ import {
   verifyAccessJwt,
 } from "../server/access";
 import { isAdminRequest, startAdminSession } from "../server/auth";
-import { isPublicContentPath } from "../server/cache";
+import { isPublicContentPath, PUBLIC_CONTENT_PATHS } from "../server/cache";
 import { isSameOriginRequest } from "../server/response";
 
 interface AuthenticationEnv {
@@ -131,6 +131,17 @@ export const GET: APIRoute = async (context) => {
   }
 
   await startAdminSession(context.session, email);
+
+  if (context.cache.enabled) {
+    try {
+      for (const path of PUBLIC_CONTENT_PATHS) {
+        await context.cache.invalidate({ path });
+      }
+    } catch (error) {
+      console.error("Failed to invalidate cache after admin login.", error);
+    }
+  }
+
   return redirectTo(destination);
 };
 
