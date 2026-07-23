@@ -1,7 +1,5 @@
 import type { ContactFormInput } from "./contactForm";
 
-const EMBED_COLOR = 0xfbbf24; // amber-300, matches the site accent
-
 export async function notifyContactSubmission(
   webhookUrl: string,
   data: ContactFormInput,
@@ -13,7 +11,7 @@ export async function notifyContactSubmission(
       embeds: [
         {
           title: "New contact form submission",
-          color: EMBED_COLOR,
+          color: 0xfbbf24,
           fields: [
             { name: "Name", value: data.name, inline: true },
             { name: "Phone", value: data.phone, inline: true },

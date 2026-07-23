@@ -1,5 +1,7 @@
 ---
 import type { SiteContent } from "../content/schema";
+import Icon from "./Icon.astro";
+import { iconForLink } from "../socialIcons";
 
 interface Props {
   contact: SiteContent["contact"];
@@ -10,18 +12,22 @@ const { contact } = Astro.props;
 
 <section class="grid gap-8" aria-label="Contact details">
   <a
-    class="w-fit text-2xl underline underline-offset-4 sm:text-4xl lg:text-5xl"
-    href={`mailto:${contact.email}`}>{contact.email}</a
+    class="flex w-fit items-center gap-3 text-2xl underline underline-offset-4 sm:text-4xl lg:text-5xl"
+    href={`mailto:${contact.email}`}
   >
+    <Icon name="mail" class="size-6 shrink-0 text-amber-300 sm:size-8" />
+    {contact.email}
+  </a>
   {
     contact.links.length > 0 && (
       <ul class="m-0 flex list-none flex-wrap gap-x-6 gap-y-4 p-0">
         {contact.links.map((link) => (
           <li>
             <a
-              class="text-stone-300 underline underline-offset-4 hover:text-white"
+              class="flex items-center gap-2 text-stone-300 underline underline-offset-4 hover:text-white"
               href={link.url}
             >
+              <Icon name={iconForLink(link.url)} class="size-4 shrink-0" />
               {link.label}
             </a>
           </li>

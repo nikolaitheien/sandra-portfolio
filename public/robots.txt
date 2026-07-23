@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: https://sandra-portfolio.nikolaitheien.workers.dev/sitemap-index.xml

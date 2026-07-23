@@ -114,6 +114,7 @@ if (Astro.request.method === "POST") {
   siteTitle={content.hero.title}
   pageTitle={page.title}
   description={page.description || `Contact ${content.hero.title}.`}
+  contact={content.contact}
 >
   <header class="mb-12 md:mb-20 lg:mb-24">
     <h1

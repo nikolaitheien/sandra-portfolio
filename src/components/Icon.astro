@@ -1,0 +1,31 @@
+---
+import icons from "@iconify-json/tabler/icons.json";
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"svg"> {
+  name: keyof typeof icons.icons;
+  size?: number;
+}
+
+const { name, size = 24, ...rest } = Astro.props;
+const iconData = icons.icons[name] as
+  | { body: string; width?: number; height?: number }
+  | undefined;
+
+if (!iconData) {
+  throw new Error(`Icon "${name}" not found in the Tabler set.`);
+}
+
+const width = iconData.width ?? icons.width;
+const height = iconData.height ?? icons.height;
+---
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox={`0 0 ${width} ${height}`}
+  width={size}
+  height={size}
+  aria-hidden="true"
+  {...rest}
+  set:html={iconData.body}
+/>

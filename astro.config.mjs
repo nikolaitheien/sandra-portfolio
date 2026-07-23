@@ -4,10 +4,29 @@ import svelte from "@astrojs/svelte";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "astro/config";
 
+import sitemap from "@astrojs/sitemap";
+
+import { isPublicContentPath } from "./src/server/cache";
+
 // https://astro.build/config
 export default defineConfig({
   output: "server",
-  integrations: [svelte()],
+  // TODO: swap for the real custom domain once it's attached (see docs/deployment.md).
+  site: "https://sandra-portfolio.nikolaitheien.workers.dev",
+  integrations: [
+    svelte(),
+    sitemap({
+      // Only the public content pages belong in the sitemap — not /admin or API routes.
+      filter: (page) => {
+        const { pathname } = new URL(page);
+        const normalized =
+          pathname !== "/" && pathname.endsWith("/")
+            ? pathname.slice(0, -1)
+            : pathname;
+        return isPublicContentPath(normalized);
+      },
+    }),
+  ],
 
   session: {
     ttl: 60 * 60 * 24,

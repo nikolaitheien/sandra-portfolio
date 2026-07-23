@@ -1,5 +1,6 @@
 ---
 import { CONTACT_FORM_LIMITS } from "../server/contactForm";
+import Icon from "./Icon.astro";
 
 interface Props {
   values: {
@@ -25,25 +26,29 @@ const inputClass =
     id="contact-form-success"
     role="status"
     class:list={[
-      "mb-6 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200",
+      "mb-6 flex items-start gap-2.5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200",
       { hidden: status !== "success" },
     ]}
   >
-    Thanks — your message is on its way. We'll get back to you soon.
+    <Icon name="circle-check" class="mt-0.5 size-4 shrink-0" />
+    <span>Thanks — your message is on its way. We'll get back to you soon.</span>
   </div>
 
   <div
     id="contact-form-error"
     role="alert"
     class:list={[
-      "mb-6 rounded-lg border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-200",
+      "mb-6 flex items-start gap-2.5 rounded-lg border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-200",
       { hidden: !errors.form },
     ]}
   >
-    {
-      errors.form ||
-        "Something went wrong sending your message. Please email us directly instead."
-    }
+    <Icon name="alert-triangle" class="mt-0.5 size-4 shrink-0" />
+    <span>
+      {
+        errors.form ||
+          "Something went wrong sending your message. Please email us directly instead."
+      }
+    </span>
   </div>
 
   <form
@@ -161,25 +166,12 @@ const inputClass =
         id="contact-submit"
         class="inline-flex items-center gap-2 rounded-lg border border-amber-300/40 bg-amber-300/10 px-6 py-3 text-sm font-semibold text-amber-200 transition hover:bg-amber-300/20 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <svg
+        <Icon
           id="contact-submit-spinner"
-          class="hidden h-4 w-4 animate-spin"
-          viewBox="0 0 24 24"
-          fill="none"
+          name="loader-2"
+          class="hidden size-4 animate-spin"
           aria-hidden="true"
-        >
-          <circle
-            class="opacity-25"
-            cx="12"
-            cy="12"
-            r="10"
-            stroke="currentColor"
-            stroke-width="4"></circle>
-          <path
-            class="opacity-75"
-            fill="currentColor"
-            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
-        </svg>
+        />
         <span id="contact-submit-label">Send message</span>
       </button>
     </fieldset>

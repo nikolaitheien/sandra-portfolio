@@ -11,7 +11,11 @@ const content = await loadContent(
 );
 ---
 
-<Layout siteTitle={content.hero.title} description={content.hero.tagline}>
+<Layout
+  siteTitle={content.hero.title}
+  description={content.hero.tagline}
+  contact={content.contact}
+>
   <Hero hero={content.hero} />
   <About about={content.about} />
 </Layout>
