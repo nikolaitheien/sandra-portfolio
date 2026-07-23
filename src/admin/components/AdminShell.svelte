@@ -6,24 +6,17 @@
     logout,
     publishDraft,
   } from "../api";
-  import { OPEN_ADMIN_LOGIN_EVENT } from "../events";
   import type { AdminPage, SaveStatus } from "../types";
   import AdminSidebar from "./AdminSidebar.svelte";
   import AdminTopbar from "./AdminTopbar.svelte";
-  import LoginDialog from "./LoginDialog.svelte";
 
   interface Props {
     initiallyAuthenticated: boolean;
-    initiallyOpenLogin: boolean;
     currentPage: AdminPage;
   }
 
-  let { initiallyAuthenticated, initiallyOpenLogin, currentPage }: Props =
-    $props();
+  let { initiallyAuthenticated, currentPage }: Props = $props();
   const isAuthenticated = untrack(() => initiallyAuthenticated);
-  let isLoginOpen = $state(
-    untrack(() => initiallyOpenLogin && !initiallyAuthenticated),
-  );
   let isSidebarOpen = $state(true);
   let isLoggingOut = $state(false);
   let logoutError = $state("");
@@ -62,13 +55,7 @@
   });
 
   onMount(() => {
-    const openLogin = () => {
-      if (!isAuthenticated) isLoginOpen = true;
-    };
-
-    window.addEventListener(OPEN_ADMIN_LOGIN_EVENT, openLogin);
     if (isAuthenticated) void refreshPublishStatus();
-    return () => window.removeEventListener(OPEN_ADMIN_LOGIN_EVENT, openLogin);
   });
 
   $effect(() => {
@@ -109,7 +96,12 @@
 
     try {
       await logout();
-      window.location.reload();
+
+      if (import.meta.env.DEV) {
+        window.location.reload();
+      } else {
+        window.location.assign("/cdn-cgi/access/logout");
+      }
     } catch {
       logoutError = "Couldn't log out. Try again.";
     } finally {
@@ -208,8 +200,3 @@
     onDraftSaved={draftSaved}
   />
 {/if}
-
-<LoginDialog
-  open={isLoginOpen && !isAuthenticated}
-  onClose={() => (isLoginOpen = false)}
-/>

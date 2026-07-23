@@ -4,6 +4,7 @@ import { isSameOriginRequest, jsonNoStore } from "./response";
 
 const AdminSessionSchema = z.object({
   authenticatedAt: z.number().int().nonnegative(),
+  email: z.string().optional(),
 });
 
 type Session = APIContext["session"];
@@ -21,7 +22,7 @@ export async function isAdminRequest(context: APIContext) {
   return Boolean(await getAdminSession(context.session));
 }
 
-export async function startAdminSession(session: Session) {
+export async function startAdminSession(session: Session, email?: string) {
   if (!session) {
     throw new Error("Session storage is unavailable.");
   }
@@ -29,6 +30,7 @@ export async function startAdminSession(session: Session) {
   await session.regenerate();
   session.set("admin", {
     authenticatedAt: Date.now(),
+    email,
   });
 }
 

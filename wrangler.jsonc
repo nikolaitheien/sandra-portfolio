@@ -4,6 +4,10 @@
   "compatibility_flags": ["global_fetch_strictly_public", "nodejs_compat"],
   "name": "sandra-portfolio",
   "main": "./src/worker.ts",
+  "keep_vars": true,
+  "vars": {
+    "ADMIN_EMAILS": "nikolaitheien@gmail.com"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS"
@@ -26,9 +30,6 @@
       "binding": "SESSION"
     }
   ],
-  "secrets": {
-    "required": ["ADMIN_PASSWORD_HASH"]
-  },
   "triggers": {
     "crons": ["17 3 * * *"]
   },

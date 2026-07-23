@@ -41,14 +41,17 @@ The CMS is contained in `src/admin/`:
 
 - `loader.ts` is tiny framework-free browser code. It reads SSR authentication state, listens for `Ctrl+Shift+D`, and dynamically imports `mount.ts`.
 - `mount.ts` is the first Svelte import and mounts one shell per container.
-- `AdminShell.svelte` coordinates login visibility, pushed layout, publish state, and logout.
+- `AdminShell.svelte` coordinates the authenticated pushed layout, publish state, and logout.
 - `AdminTopbar.svelte` owns status, preview, publish, editor toggle, and logout controls.
 - `AdminSidebar.svelte` owns the in-memory full draft and serialized save loop.
 - `components/forms/` contains focused section editors.
 - `api.ts` is the admin HTTP client.
 - `validation.ts` turns shared-schema errors into useful CMS messages.
 
-Do not statically import the admin shell or Svelte from the public layout/loader path. Public visitors should not download the CMS runtime unless they invoke the shortcut.
+Do not statically import the admin shell or Svelte from the public layout/loader
+path. Public visitors should not download the CMS runtime. The shortcut sends
+logged-out visitors through `/admin` and Cloudflare Access before the admin
+bundle is imported.
 
 ## Form conventions
 

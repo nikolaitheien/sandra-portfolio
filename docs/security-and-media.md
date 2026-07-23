@@ -4,12 +4,29 @@
 
 Authentication is implemented by:
 
-- `src/server/password.ts`: PBKDF2-HMAC-SHA-256 verification with constant-time comparison
+- Cloudflare Access: production identity and email one-time PIN
+- `src/server/access.ts`: RS256 signature, issuer, audience, expiry, and email validation
 - `src/server/auth.ts`: typed Astro Session helpers and reusable `requireAdmin()`
-- `/api/auth/login`: same-origin JSON login and session regeneration
+- `/admin`: Access-authenticated session bootstrap and local-development login
 - `/api/auth/logout`: same-origin session destruction
 
-There is exactly one password and no account model. The production hash is supplied only through the `ADMIN_PASSWORD_HASH` Worker secret.
+Production has no application password. Access must protect `/admin`, and the
+Worker independently validates the `Cf-Access-Jwt-Assertion` token before
+creating an admin session. The signed email must also appear in the
+comma-separated `ADMIN_EMAILS` Worker variable.
+
+`ACCESS_TEAM_DOMAIN` and `POLICY_AUD` are plain Worker variables copied from the
+Access application. Wrangler uses `keep_vars` so dashboard-configured values
+survive later deployments.
+
+Local development cannot receive Cloudflare Access headers. Its `/admin` form
+accepts any syntactically valid email only when `import.meta.env.DEV` is true,
+then creates the same Astro session used in production. Production POSTs to
+`/admin` return `405`, and there is no password verifier or password API.
+
+Production logout destroys the Astro session and then navigates through
+`/cdn-cgi/access/logout` so the Cloudflare Access authorization cookie is also
+cleared. Local logout only needs to destroy the Astro session.
 
 There is no client session-status endpoint. Authenticated SSR writes initial state into the admin mount element; the deferred loader uses that to restore the shell after navigation.
 
@@ -28,7 +45,9 @@ For every new admin or mutating endpoint:
 7. Log detailed failures server-side and return restrained user-facing messages.
 8. Treat a `401` in the admin client as an expired session and reload into public mode.
 
-Never trust browser state, the hidden shortcut, or UI visibility for authorization. `Astro.locals.isAdmin` is populated by server middleware.
+Never trust browser state, an unverified Access header, the hidden shortcut, or
+UI visibility for authorization. `Astro.locals.isAdmin` is populated by server
+middleware from the validated Astro session.
 
 The custom Worker entrypoint adds a Content Security Policy, clickjacking
 protection, MIME sniffing protection, a restrictive Permissions Policy,

@@ -7,24 +7,29 @@ if (container) {
   const currentPage = page === "tracks" || page === "contact" ? page : "home";
   let adminModule: Promise<typeof import("./mount")> | undefined;
 
-  const showAdmin = async (openLogin: boolean) => {
+  const showAdmin = async () => {
     adminModule ??= import("./mount");
     const { mountAdminShell } = await adminModule;
     mountAdminShell(container, {
       initiallyAuthenticated,
-      openLogin,
       currentPage,
     });
   };
 
   if (initiallyAuthenticated) {
-    void showAdmin(false);
+    void showAdmin();
   }
 
   window.addEventListener("keydown", (event) => {
     if (event.ctrlKey && event.shiftKey && event.code === "KeyD") {
       event.preventDefault();
-      void showAdmin(true);
+
+      if (initiallyAuthenticated) {
+        void showAdmin();
+      } else {
+        const returnTo = encodeURIComponent(window.location.pathname);
+        window.location.assign(`/admin?returnTo=${returnTo}`);
+      }
     }
   });
 }

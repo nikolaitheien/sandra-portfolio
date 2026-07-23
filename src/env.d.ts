@@ -6,6 +6,7 @@ declare namespace App {
   interface SessionData {
     admin: {
       authenticatedAt: number;
+      email?: string;
     };
   }
 }

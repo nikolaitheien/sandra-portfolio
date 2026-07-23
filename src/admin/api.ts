@@ -160,14 +160,6 @@ export async function uploadMedia(file: File, kind: MediaKind) {
   return payload.media;
 }
 
-export function login(password: string) {
-  return requestAdmin("/api/auth/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ password }),
-  });
-}
-
 export function logout() {
   return requestAdmin("/api/auth/logout", { method: "POST" });
 }

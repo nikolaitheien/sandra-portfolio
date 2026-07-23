@@ -36,19 +36,21 @@ Migrations and seeds have distinct jobs:
 
 ## Local authentication
 
-Gitignored `.dev.vars` supplies `ADMIN_PASSWORD_HASH`. The current local password is `admin`, represented by a real PBKDF2 hash; plaintext does not appear in runtime code.
-
-`pnpm auth:hash-password` enforces a strong minimum and is intended for the unrelated production password. `.dev.vars.example` documents the required binding without containing a usable secret.
-
-Development uses the production authentication path:
+Cloudflare Access cannot inject its signed identity header into `astro dev`.
+Development therefore uses the same session boundary with a deliberately simple
+local-only email form:
 
 1. Logged-out SSR reads `published`.
-2. Press `Ctrl+Shift+D` and enter `admin`.
-3. The normal hash verifier creates an Astro session and reloads.
-4. Authenticated SSR reads `draft` across page navigation and reloads.
-5. Logout destroys the session, reloads, and returns to `published`.
+2. Press `Ctrl+Shift+D` to navigate to `/admin`.
+3. Enter any syntactically valid development email.
+4. The development-only branch creates an Astro session and redirects back.
+5. Authenticated SSR reads `draft` across page navigation and reloads.
+6. Logout destroys the session, reloads, and returns to `published`.
 
-There is no development auth bypass or client session-status endpoint.
+This convenience is guarded by `import.meta.env.DEV` and is not a production
+authentication mechanism. Production GET `/admin` requires a verified
+Cloudflare Access JWT, and production POST `/admin` returns `405`. There is no
+client session-status endpoint.
 
 The session cookie intentionally leaves `secure` unset in `astro.config.mjs`. Astro uses an HTTP-compatible cookie during local development and a Secure cookie in production. Do not force `secure: true`, because local HTTP browsers would not retain the session.
 
@@ -71,7 +73,7 @@ When doing visual design, prefer shared layout/components over duplicated page s
 Use checks proportionate to the change. A normal cross-cutting page/CMS change should include:
 
 ```sh
-pnpm exec prettier --write <changed files>
+pnpm check
 pnpm build
 git diff --check
 ```
@@ -79,7 +81,7 @@ git diff --check
 Also verify relevant behavior against the background dev server:
 
 - anonymous HTML uses published content
-- `admin` succeeds through the actual hash verifier
+- a development email creates the local admin session
 - authenticated navigation remains in admin mode
 - draft saves survive reload
 - logout returns to published content

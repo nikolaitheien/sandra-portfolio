@@ -9,7 +9,7 @@ The main architecture is complete:
 - Astro 7 SSR pages
 - D1-backed draft and published content
 - Deferred Svelte 5 admin UI
-- One-password authentication through Astro Sessions
+- Cloudflare Access authentication with Astro Sessions
 - Draft autosave, preview, and publishing
 - R2 audio/artwork storage and Cloudflare Images artwork optimization
 - Astro's Cloudflare route cache provider
@@ -31,9 +31,9 @@ Priorities:
 - Public and preview output use the same Astro components. Do not create a separate preview renderer.
 - The CMS is a deferred Svelte feature. Do not turn the public site into a Svelte SPA.
 - Preserve the dynamic admin boundary in `src/admin/loader.ts`; do not statically import Svelte into the initial public path.
-- There is one owner, one password, and no username. Do not add accounts, roles, registration, password reset, or a users table without a new requirement.
+- Production identity is supplied by Cloudflare Access and restricted by the `ADMIN_EMAILS` allowlist. Do not add application accounts, roles, registration, password reset, or a users table without a new requirement.
 - Every admin API route authenticates on the server. The keyboard shortcut is discovery UX, not security.
-- Development uses the real password verifier and session flow. Do not reintroduce auto-admin.
+- Production validates the Access JWT before creating an admin session. Local development intentionally accepts any syntactically valid email on `/admin`; this branch is compiled out of production.
 - Runtime server code must work on Cloudflare Workers/Web APIs. `nodejs_compat` does not imply a full Node server.
 - Preserve the MPA architecture. Login, logout, preview refresh, and navigation intentionally make full document requests.
 
@@ -57,6 +57,7 @@ An authenticated page is the preview. Saving writes `draft`; publishing validate
 
 ```text
 public GET -> edge cache -> Astro middleware -> D1 published -> Astro HTML
+Access GET -> verified Access JWT -> KV admin session -> redirect
 admin GET  -> Astro session -> D1 draft -> Astro HTML with no-store
 draft save -> PATCH /api/content -> validated D1 draft
 publish    -> POST /api/publish -> validated D1 published -> cache purge
@@ -68,7 +69,7 @@ upload     -> POST /api/media -> Images/R2 -> media key in draft document
 ```text
 src/
   admin/
-    components/             Svelte shell, topbar, sidebar, and forms
+    components/             Authenticated Svelte shell, topbar, sidebar, forms
     api.ts                  Admin HTTP client
     loader.ts               Tiny public script and dynamic-import boundary
     mount.ts                First Svelte import and mount boundary
@@ -78,13 +79,12 @@ src/
   content/schema.ts         Authoritative Zod content model
   layouts/Layout.astro      Metadata, navigation, frame, admin mount data
   pages/                    SSR pages and API/media routes
-  server/                   D1, auth, media, cache, response boundaries
+  server/                   D1, Access/auth, media, cache, response boundaries
   middleware.ts             Session resolution and route-cache policy
   worker.ts                 Cloudflare fetch and scheduled cleanup entrypoint
   media.ts                  Shared media constants and URL helper
 migrations/                 Versioned D1 schema; applied everywhere
 seeds/local.sql             Disposable local sample content only
-scripts/hash-password.mjs   Strong production password-hash generator
 astro.config.mjs            Astro/Svelte/Tailwind/session/cache/adapter config
 wrangler.jsonc              Cloudflare bindings and Worker configuration
 worker-configuration.d.ts   Generated Cloudflare binding types
@@ -94,13 +94,16 @@ worker-configuration.d.ts   Generated Cloudflare binding types
 
 Runtime bindings are imported from `cloudflare:workers`.
 
-| Binding               | Service        | Purpose                              |
-| --------------------- | -------------- | ------------------------------------ |
-| `DB`                  | D1             | Draft and published JSON documents   |
-| `MEDIA`               | R2             | Audio and optimized artwork          |
-| `SESSION`             | KV             | Astro Session storage                |
-| `IMAGES`              | Images binding | Validate, resize, and encode artwork |
-| `ADMIN_PASSWORD_HASH` | Worker secret  | Single password hash                 |
+| Binding/API          | Service           | Purpose                              |
+| -------------------- | ----------------- | ------------------------------------ |
+| `DB`                 | D1                | Draft and published JSON documents   |
+| `MEDIA`              | R2                | Audio and optimized artwork          |
+| `SESSION`            | KV                | Astro Session storage                |
+| `IMAGES`             | Images binding    | Validate, resize, and encode artwork |
+| Access JWT           | Cloudflare Access | Production administrator identity    |
+| `ADMIN_EMAILS`       | Worker variable   | Defense-in-depth email allowlist      |
+| `ACCESS_TEAM_DOMAIN` | Worker variable   | Access token issuer and signing keys |
+| `POLICY_AUD`         | Worker variable   | Access application audience          |
 
 No production resources are assumed to exist before deployment. Do not invent resource IDs or treat local `.wrangler` state as remote state.
 
