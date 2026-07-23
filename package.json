@@ -5,11 +5,16 @@
   "engines": {
     "node": ">=22.12.0"
   },
+  "packageManager": "pnpm@11.5.2",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
+    "check": "biome check .",
+    "check:write": "biome check --write .",
+    "format": "biome format --write .",
+    "lint": "biome lint .",
     "generate-types": "wrangler types",
     "auth:hash-password": "node ./scripts/hash-password.mjs",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
@@ -25,10 +30,7 @@
     "wrangler": "^4.113.0"
   },
   "devDependencies": {
-    "@types/node": "24.13.3",
-    "prettier": "3.9.6",
-    "prettier-plugin-astro": "0.14.1",
-    "prettier-plugin-svelte": "4.1.1",
-    "prettier-plugin-tailwindcss": "0.8.1"
+    "@biomejs/biome": "2.5.5",
+    "@types/node": "24.13.3"
   }
 }

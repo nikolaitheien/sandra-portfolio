@@ -1,7 +1,7 @@
 import {
   MAX_CONTENT_DOCUMENT_BYTES,
-  SiteContentSchema,
   type SiteContent,
+  SiteContentSchema,
 } from "../content/schema";
 
 export const CONTENT_STATES = ["draft", "published"] as const;

@@ -6,33 +6,33 @@
   "main": "./src/worker.ts",
   "assets": {
     "directory": "./dist",
-    "binding": "ASSETS",
+    "binding": "ASSETS"
   },
   "d1_databases": [
     {
-      "binding": "DB",
-    },
+      "binding": "DB"
+    }
   ],
   "r2_buckets": [
     {
-      "binding": "MEDIA",
-    },
+      "binding": "MEDIA"
+    }
   ],
   "images": {
-    "binding": "IMAGES",
+    "binding": "IMAGES"
   },
   "kv_namespaces": [
     {
-      "binding": "SESSION",
-    },
+      "binding": "SESSION"
+    }
   ],
   "secrets": {
-    "required": ["ADMIN_PASSWORD_HASH"],
+    "required": ["ADMIN_PASSWORD_HASH"]
   },
   "triggers": {
-    "crons": ["17 3 * * *"],
+    "crons": ["17 3 * * *"]
   },
   "observability": {
-    "enabled": true,
-  },
+    "enabled": true
+  }
 }

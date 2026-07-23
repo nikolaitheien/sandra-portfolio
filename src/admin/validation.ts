@@ -1,7 +1,8 @@
-import { SiteContentSchema, type SiteContent } from "../content/schema";
+import { type SiteContent, SiteContentSchema } from "../content/schema";
 
 export type DraftValidationResult =
-  { success: true; content: SiteContent } | { success: false; message: string };
+  | { success: true; content: SiteContent }
+  | { success: false; message: string };
 
 export function validateDraft(content: SiteContent): DraftValidationResult {
   const result = SiteContentSchema.safeParse(content);

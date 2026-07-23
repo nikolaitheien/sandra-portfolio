@@ -40,7 +40,9 @@ async function requestContent(url: string, init?: RequestInit) {
     ...init,
   });
   const payload = (await response.json().catch(() => undefined)) as
-    ContentResponse | ErrorResponse | undefined;
+    | ContentResponse
+    | ErrorResponse
+    | undefined;
 
   if (!response.ok) {
     const message =
@@ -64,7 +66,8 @@ async function requestAdmin(url: string, init: RequestInit) {
     ...init,
   });
   const payload = (await response.json().catch(() => undefined)) as
-    ErrorResponse | undefined;
+    | ErrorResponse
+    | undefined;
 
   if (!response.ok) {
     throw new AdminApiError(
@@ -80,7 +83,9 @@ async function requestPublishStatus(init?: RequestInit) {
     ...init,
   });
   const payload = (await response.json().catch(() => undefined)) as
-    PublishStatusResponse | ErrorResponse | undefined;
+    | PublishStatusResponse
+    | ErrorResponse
+    | undefined;
 
   if (!response.ok) {
     throw new AdminApiError(
@@ -132,7 +137,9 @@ export async function uploadMedia(file: File, kind: MediaKind) {
     body: formData,
   });
   const payload = (await response.json().catch(() => undefined)) as
-    MediaResponse | ErrorResponse | undefined;
+    | MediaResponse
+    | ErrorResponse
+    | undefined;
 
   if (!response.ok) {
     throw new AdminApiError(

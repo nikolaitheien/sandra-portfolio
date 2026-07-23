@@ -44,10 +44,13 @@
     if (target < 0 || target >= orderedTracks.length) return;
 
     const nextTracks = [...orderedTracks];
-    [nextTracks[index], nextTracks[target]] = [
-      nextTracks[target]!,
-      nextTracks[index]!,
-    ];
+    const currentTrack = nextTracks[index];
+    const targetTrack = nextTracks[target];
+
+    if (!currentTrack || !targetTrack) return;
+
+    nextTracks[index] = targetTrack;
+    nextTracks[target] = currentTrack;
     onChange(normalize(nextTracks));
     onCommit();
   }

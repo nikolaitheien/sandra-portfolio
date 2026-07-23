@@ -17,7 +17,14 @@ function equalBytes(left: Uint8Array, right: Uint8Array) {
   let difference = 0;
 
   for (let index = 0; index < left.length; index += 1) {
-    difference |= left[index]! ^ right[index]!;
+    const leftByte = left[index];
+    const rightByte = right[index];
+
+    if (leftByte === undefined || rightByte === undefined) {
+      return false;
+    }
+
+    difference |= leftByte ^ rightByte;
   }
 
   return difference === 0;
@@ -26,13 +33,23 @@ function equalBytes(left: Uint8Array, right: Uint8Array) {
 export async function verifyPassword(encodedHash: string, password: string) {
   const match = HASH_PATTERN.exec(encodedHash);
 
-  if (!match || Number(match[1]) !== ITERATIONS) {
+  if (!match) {
+    return false;
+  }
+
+  const [, encodedIterations, encodedSalt, encodedExpectedHash] = match;
+
+  if (
+    Number(encodedIterations) !== ITERATIONS ||
+    !encodedSalt ||
+    !encodedExpectedHash
+  ) {
     return false;
   }
 
   try {
-    const salt = decodeBase64(match[2]!);
-    const expectedHash = decodeBase64(match[3]!);
+    const salt = decodeBase64(encodedSalt);
+    const expectedHash = decodeBase64(encodedExpectedHash);
 
     if (salt.length < 16 || expectedHash.length !== HASH_LENGTH_BYTES) {
       return false;

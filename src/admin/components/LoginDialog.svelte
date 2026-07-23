@@ -55,6 +55,7 @@
   }
 </script>
 
+<!-- biome-ignore lint/a11y/useKeyWithClickEvents: The native dialog handles Escape through oncancel; onclick only detects backdrop clicks. -->
 <dialog
   bind:this={dialog}
   class="m-auto w-[min(28rem,calc(100%-2rem))] rounded-2xl border border-white/15 bg-stone-900 p-0 text-stone-100 shadow-2xl shadow-black/60 backdrop:bg-black/75 backdrop:backdrop-blur-sm"

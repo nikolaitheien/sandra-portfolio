@@ -31,10 +31,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     response.ok;
 
   if (cacheablePage) {
-    response.headers.set(
-      "Cache-Control",
-      "public, max-age=0, must-revalidate",
-    );
+    response.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
   }
 
   if (context.cache.enabled) {

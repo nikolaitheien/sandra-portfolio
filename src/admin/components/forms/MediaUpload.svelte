@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { AdminApiError, uploadMedia } from "../../api";
   import {
     ARTWORK_MIME_TYPES,
     AUDIO_MIME_EXTENSIONS,
     MAX_ARTWORK_BYTES,
     MAX_AUDIO_BYTES,
-    mediaUrl,
     type MediaKind,
+    mediaUrl,
   } from "../../../media";
+  import { AdminApiError, uploadMedia } from "../../api";
 
   interface Props {
     kind: MediaKind;
@@ -95,6 +95,7 @@
         alt="Current track artwork"
       />
     {:else}
+      <!-- biome-ignore lint/a11y/useMediaCaption: Uploaded music does not have a separate captions track. -->
       <audio
         class="mt-3 w-full"
         controls

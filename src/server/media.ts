@@ -51,7 +51,9 @@ async function assertAudioSignature(file: File) {
   const valid =
     (file.type === "audio/mpeg" &&
       (startsWith(bytes, [0x49, 0x44, 0x33]) ||
-        (bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0))) ||
+        (bytes[0] === 0xff &&
+          bytes[1] !== undefined &&
+          (bytes[1] & 0xe0) === 0xe0))) ||
     ((file.type === "audio/mp4" || file.type === "audio/x-m4a") &&
       startsWith(bytes, [0x66, 0x74, 0x79, 0x70], 4)) ||
     ((file.type === "audio/wav" || file.type === "audio/x-wav") &&

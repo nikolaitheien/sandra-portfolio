@@ -25,6 +25,7 @@ const tracks = [...Astro.props.tracks].sort((a, b) => a.order - b.order);
           <div>
             <h2 class="mb-4 text-2xl font-semibold">{track.title}</h2>
             <p class="text-lg leading-8 text-stone-300">{track.description}</p>
+            {/* biome-ignore lint/a11y/useMediaCaption: Published music does not have a separate captions track. */}
             <audio
               class="mt-4 w-full"
               controls
