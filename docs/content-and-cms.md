@@ -10,6 +10,10 @@ import { z } from "astro/zod";
 
 Infer TypeScript types from the schemas and do not add a second schema library.
 
+The schema also owns the practical CMS limits for text, links, track count, and
+the complete serialized document. Contact links allow only HTTP and HTTPS URLs,
+and stored media keys must match their expected R2 prefix.
+
 D1 intentionally has one `content` table with two rows: `draft` and `published`. Binaries never belong in D1; content stores only R2 media keys.
 
 `src/server/content.ts` is the database boundary:

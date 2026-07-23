@@ -1,13 +1,13 @@
 import {
   ARTWORK_MIME_TYPES,
   AUDIO_MIME_EXTENSIONS,
+  isSafeMediaKey,
   MAX_ARTWORK_BYTES,
   MAX_AUDIO_BYTES,
   type MediaKind,
 } from "../media";
 
 const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
-const SAFE_MEDIA_KEY = /^[a-z0-9][a-z0-9._/-]{0,511}$/i;
 
 export interface StoredMedia {
   key: string;
@@ -38,6 +38,35 @@ function assertFile(file: File, kind: MediaKind) {
     throw new MediaUploadError(
       `${kind === "artwork" ? "Artwork" : "Audio"} must be ${limitInMb} MB or smaller.`,
       413,
+    );
+  }
+}
+
+function startsWith(bytes: Uint8Array, signature: number[], offset = 0) {
+  return signature.every((byte, index) => bytes[offset + index] === byte);
+}
+
+async function assertAudioSignature(file: File) {
+  const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const valid =
+    (file.type === "audio/mpeg" &&
+      (startsWith(bytes, [0x49, 0x44, 0x33]) ||
+        (bytes[0] === 0xff && (bytes[1]! & 0xe0) === 0xe0))) ||
+    ((file.type === "audio/mp4" || file.type === "audio/x-m4a") &&
+      startsWith(bytes, [0x66, 0x74, 0x79, 0x70], 4)) ||
+    ((file.type === "audio/wav" || file.type === "audio/x-wav") &&
+      startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) &&
+      startsWith(bytes, [0x57, 0x41, 0x56, 0x45], 8)) ||
+    (file.type === "audio/ogg" &&
+      startsWith(bytes, [0x4f, 0x67, 0x67, 0x53])) ||
+    (file.type === "audio/flac" &&
+      startsWith(bytes, [0x66, 0x4c, 0x61, 0x43])) ||
+    (file.type === "audio/webm" && startsWith(bytes, [0x1a, 0x45, 0xdf, 0xa3]));
+
+  if (!valid) {
+    throw new MediaUploadError(
+      "The selected audio does not match its file type.",
+      415,
     );
   }
 }
@@ -97,7 +126,10 @@ export async function storeArtwork(
         contentType: "image/webp",
         cacheControl: IMMUTABLE_CACHE_CONTROL,
       },
-      customMetadata: { kind: "artwork" },
+      customMetadata: {
+        kind: "artwork",
+        managedBy: "sandra-portfolio",
+      },
     });
 
     return {
@@ -128,6 +160,8 @@ export async function storeAudio(
     );
   }
 
+  await assertAudioSignature(file);
+
   const key = `audio/${crypto.randomUUID()}.${extension}`;
 
   try {
@@ -136,7 +170,10 @@ export async function storeAudio(
         contentType: file.type,
         cacheControl: IMMUTABLE_CACHE_CONTROL,
       },
-      customMetadata: { kind: "audio" },
+      customMetadata: {
+        kind: "audio",
+        managedBy: "sandra-portfolio",
+      },
     });
 
     return {
@@ -151,17 +188,7 @@ export async function storeAudio(
   }
 }
 
-export function isSafeMediaKey(key: string) {
-  if (!SAFE_MEDIA_KEY.test(key)) return false;
-
-  const segments = key.split("/");
-  return (
-    (segments[0] === "audio" || segments[0] === "artwork") &&
-    segments.every(
-      (segment) => segment !== "" && segment !== "." && segment !== "..",
-    )
-  );
-}
+export { isSafeMediaKey };
 
 export function mediaResponseHeaders(object: R2Object) {
   const headers = new Headers();

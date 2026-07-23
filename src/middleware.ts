@@ -30,6 +30,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
     isPublicContentPath(context.url.pathname) &&
     response.ok;
 
+  if (cacheablePage) {
+    response.headers.set(
+      "Cache-Control",
+      "public, max-age=0, must-revalidate",
+    );
+  }
+
   if (context.cache.enabled) {
     if (cacheableMedia) {
       context.cache.set({ maxAge: MEDIA_CACHE_MAX_AGE_SECONDS });

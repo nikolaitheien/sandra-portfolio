@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { SiteContent } from "../../../content/schema";
+  import { CONTENT_LIMITS, type SiteContent } from "../../../content/schema";
 
   interface Props {
     hero: SiteContent["hero"];
@@ -21,6 +21,8 @@
         class="w-full rounded-lg border border-white/10 bg-stone-950 px-3 py-2.5 text-sm text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15"
         type="text"
         value={hero.title}
+        maxlength={CONTENT_LIMITS.title}
+        {disabled}
         oninput={(event) =>
           onChange({ ...hero, title: event.currentTarget.value })}
         onblur={onCommit}
@@ -34,6 +36,8 @@
       <textarea
         class="min-h-24 w-full resize-y rounded-lg border border-white/10 bg-stone-950 px-3 py-2.5 text-sm text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15"
         value={hero.tagline}
+        maxlength={CONTENT_LIMITS.tagline}
+        {disabled}
         oninput={(event) =>
           onChange({ ...hero, tagline: event.currentTarget.value })}
         onblur={onCommit}></textarea>

@@ -1,5 +1,9 @@
 <script lang="ts">
-  import type { ContentLink, SiteContent } from "../../../content/schema";
+  import {
+    CONTENT_LIMITS,
+    type ContentLink,
+    type SiteContent,
+  } from "../../../content/schema";
 
   interface Props {
     contact: SiteContent["contact"];
@@ -42,6 +46,7 @@
         class="w-full rounded-lg border border-white/10 bg-stone-950 px-3 py-2.5 text-sm text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15"
         type="email"
         value={contact.email}
+        maxlength={CONTENT_LIMITS.email}
         {disabled}
         oninput={(event) =>
           onChange({ ...contact, email: event.currentTarget.value })}
@@ -55,10 +60,12 @@
         <button
           type="button"
           class="rounded-md border border-white/10 px-2.5 py-1 text-xs text-stone-300 transition hover:bg-white/10 disabled:opacity-50"
-          {disabled}
+          disabled={disabled || contact.links.length >= CONTENT_LIMITS.links}
           onclick={addLink}
         >
-          Add link
+          {contact.links.length >= CONTENT_LIMITS.links
+            ? "Link limit reached"
+            : "Add link"}
         </button>
       </div>
 
@@ -72,6 +79,7 @@
                   class="w-full rounded-md border border-white/10 bg-stone-950 px-2.5 py-2 text-xs text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15"
                   type="text"
                   value={link.label}
+                  maxlength={CONTENT_LIMITS.linkLabel}
                   placeholder="Label"
                   {disabled}
                   oninput={(event) =>
@@ -89,6 +97,7 @@
                   class="w-full rounded-md border border-white/10 bg-stone-950 px-2.5 py-2 text-xs text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15"
                   type="url"
                   value={link.url}
+                  maxlength={CONTENT_LIMITS.linkUrl}
                   placeholder="https://…"
                   {disabled}
                   oninput={(event) =>

@@ -17,8 +17,10 @@ Preserve the existing SSR/CMS/cache architecture while completing these areas.
 Production resources have not been provisioned. Consult current Astro Cloudflare adapter and Wrangler documentation before deployment.
 
 1. Authenticate Wrangler with the intended Cloudflare account.
-2. Provision the production D1 database, R2 bucket, and KV namespace through the current supported flow.
-3. Record real resource metadata in `wrangler.jsonc`; never add placeholder IDs.
+2. Deploy through Wrangler automatic provisioning for the declared D1, R2, KV,
+   and Images binding stubs.
+3. Review the real resource metadata Wrangler writes to `wrangler.jsonc`; never
+   add placeholder IDs.
 4. Regenerate binding types if configuration changed.
 5. Apply all D1 migrations remotely.
 6. Initialize production `draft` and `published` deliberately. Never run `seeds/local.sql` remotely.
@@ -26,8 +28,10 @@ Production resources have not been provisioned. Consult current Astro Cloudflare
 8. Set `ADMIN_PASSWORD_HASH` as an encrypted Worker secret.
 9. Build and deploy the Worker/assets.
 10. Verify bindings, SSR, authentication, draft isolation, uploads, media byte ranges, publishing, and cache invalidation.
-11. Attach the custom domain.
-12. Complete canonical/social/sitemap metadata against the real origin.
+11. Invoke or observe the scheduled cleanup after migrations are applied and
+    confirm that its log reports a successful scan.
+12. Attach the custom domain.
+13. Complete canonical/social/sitemap metadata against the real origin.
 
 Never commit production secrets or assume `.wrangler` resources correspond to remote resources.
 
@@ -44,6 +48,9 @@ Verify at least:
 - publishing updates D1 and invalidates `/`, `/tracks`, and `/contact`
 - a subsequent anonymous request receives the new published content
 - static assets and public SSR responses have the intended cache headers
+- public content query strings redirect to the clean canonical path
+- security headers are present without blocking the admin bundle or media
+- the R2 cleanup Cron scans successfully and retains referenced objects
 - no `.dev.vars`, local seed data, or local resource identifiers were deployed
 
 Actual Cloudflare edge behavior cannot be proven by `astro dev`; test it on the deployed Worker.

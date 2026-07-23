@@ -1,4 +1,8 @@
-import { SiteContentSchema, type SiteContent } from "../content/schema";
+import {
+  MAX_CONTENT_DOCUMENT_BYTES,
+  SiteContentSchema,
+  type SiteContent,
+} from "../content/schema";
 
 export const CONTENT_STATES = ["draft", "published"] as const;
 
@@ -40,6 +44,17 @@ export async function saveContent(
   input: unknown,
 ): Promise<SiteContent> {
   const content = SiteContentSchema.parse(input);
+  const serializedContent = JSON.stringify(content);
+
+  if (
+    new TextEncoder().encode(serializedContent).byteLength >
+    MAX_CONTENT_DOCUMENT_BYTES
+  ) {
+    throw new Error(
+      `Content state "${state}" exceeds the maximum document size.`,
+    );
+  }
+
   const result = await database
     .prepare(
       `INSERT INTO content (state, doc, updated_at)
@@ -48,7 +63,7 @@ export async function saveContent(
          doc = excluded.doc,
          updated_at = excluded.updated_at`,
     )
-    .bind(state, JSON.stringify(content))
+    .bind(state, serializedContent)
     .run();
 
   if (!result.success) {

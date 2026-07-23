@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { SiteContent } from "../../../content/schema";
+  import { CONTENT_LIMITS, type SiteContent } from "../../../content/schema";
 
   interface Props {
     about: SiteContent["about"];
@@ -20,6 +20,8 @@
       class="w-full rounded-lg border border-white/10 bg-stone-950 px-3 py-2.5 text-sm text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15"
       type="text"
       value={about.title}
+      maxlength={CONTENT_LIMITS.title}
+      {disabled}
       oninput={(event) =>
         onChange({ ...about, title: event.currentTarget.value })}
       onblur={onCommit}
@@ -31,6 +33,8 @@
     <textarea
       class="min-h-40 w-full resize-y rounded-lg border border-white/10 bg-stone-950 px-3 py-2.5 text-sm leading-6 text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15"
       value={about.body}
+      maxlength={CONTENT_LIMITS.aboutBody}
+      {disabled}
       oninput={(event) =>
         onChange({ ...about, body: event.currentTarget.value })}
       onblur={onCommit}></textarea>

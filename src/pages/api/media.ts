@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
-import type { MediaKind } from "../../media";
+import { MAX_MEDIA_UPLOAD_REQUEST_BYTES, type MediaKind } from "../../media";
 import { requireAdmin } from "../../server/auth";
 import { MediaUploadError, storeArtwork, storeAudio } from "../../server/media";
 import { jsonNoStore } from "../../server/response";
@@ -18,6 +18,15 @@ export const POST: APIRoute = async (context) => {
       ?.startsWith("multipart/form-data")
   ) {
     return jsonNoStore({ error: "Expected a multipart form upload." }, 415);
+  }
+
+  const declaredLength = Number(context.request.headers.get("Content-Length"));
+
+  if (
+    Number.isFinite(declaredLength) &&
+    declaredLength > MAX_MEDIA_UPLOAD_REQUEST_BYTES
+  ) {
+    return jsonNoStore({ error: "The upload is too large." }, 413);
   }
 
   let formData: FormData;

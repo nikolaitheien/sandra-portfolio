@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { PageIntro } from "../../../content/schema";
+  import { CONTENT_LIMITS, type PageIntro } from "../../../content/schema";
 
   interface Props {
     page: PageIntro;
@@ -24,6 +24,7 @@
         class="w-full rounded-lg border border-white/10 bg-stone-950 px-3 py-2.5 text-sm text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15"
         type="text"
         value={page.title}
+        maxlength={CONTENT_LIMITS.title}
         {disabled}
         oninput={(event) =>
           onChange({ ...page, title: event.currentTarget.value })}
@@ -38,6 +39,7 @@
       <textarea
         class="min-h-24 w-full resize-y rounded-lg border border-white/10 bg-stone-950 px-3 py-2.5 text-sm text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15"
         value={page.description}
+        maxlength={CONTENT_LIMITS.description}
         {disabled}
         oninput={(event) =>
           onChange({ ...page, description: event.currentTarget.value })}

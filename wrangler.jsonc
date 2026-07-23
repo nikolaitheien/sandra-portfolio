@@ -3,7 +3,7 @@
   "compatibility_date": "2026-07-21",
   "compatibility_flags": ["global_fetch_strictly_public", "nodejs_compat"],
   "name": "sandra-portfolio",
-  "main": "@astrojs/cloudflare/entrypoints/server",
+  "main": "./src/worker.ts",
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -28,6 +28,9 @@
   ],
   "secrets": {
     "required": ["ADMIN_PASSWORD_HASH"],
+  },
+  "triggers": {
+    "crons": ["17 3 * * *"],
   },
   "observability": {
     "enabled": true,

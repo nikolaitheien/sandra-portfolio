@@ -1,0 +1,37 @@
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "connect-src 'self'",
+  "font-src 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  "img-src 'self' data:",
+  "media-src 'self'",
+  "object-src 'none'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+].join("; ");
+
+export function withSecurityHeaders(response: Response) {
+  const securedResponse = new Response(response.body, response);
+
+  securedResponse.headers.set(
+    "Content-Security-Policy",
+    CONTENT_SECURITY_POLICY,
+  );
+  securedResponse.headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  securedResponse.headers.set("Cross-Origin-Resource-Policy", "same-origin");
+  securedResponse.headers.set(
+    "Permissions-Policy",
+    "camera=(), geolocation=(), microphone=(), payment=(), usb=()",
+  );
+  securedResponse.headers.set(
+    "Referrer-Policy",
+    "strict-origin-when-cross-origin",
+  );
+  securedResponse.headers.set("Strict-Transport-Security", "max-age=31536000");
+  securedResponse.headers.set("X-Content-Type-Options", "nosniff");
+  securedResponse.headers.set("X-Frame-Options", "DENY");
+
+  return securedResponse;
+}

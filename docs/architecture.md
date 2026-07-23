@@ -80,6 +80,7 @@ src/
   pages/                    SSR pages and API/media routes
   server/                   D1, auth, media, cache, response boundaries
   middleware.ts             Session resolution and route-cache policy
+  worker.ts                 Cloudflare fetch and scheduled cleanup entrypoint
   media.ts                  Shared media constants and URL helper
 migrations/                 Versioned D1 schema; applied everywhere
 seeds/local.sql             Disposable local sample content only
@@ -104,6 +105,14 @@ Runtime bindings are imported from `cloudflare:workers`.
 No production resources are assumed to exist before deployment. Do not invent resource IDs or treat local `.wrangler` state as remote state.
 
 After changing bindings, regenerate types with `pnpm generate-types`.
+
+The binding stubs in `wrangler.jsonc` intentionally use Wrangler automatic
+provisioning. The first deployment creates the production resources and updates
+the local configuration with their identifiers.
+
+The Worker also runs a daily Cron Trigger. It compares R2 objects with media
+referenced by both content states and tracks unreferenced objects in D1. An
+object must remain unreferenced for seven days before deletion.
 
 ## Public JavaScript and cassette player
 

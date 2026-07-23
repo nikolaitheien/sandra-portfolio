@@ -1,8 +1,12 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
-import { SiteContentSchema } from "../../content/schema";
+import {
+  MAX_CONTENT_DOCUMENT_BYTES,
+  SiteContentSchema,
+} from "../../content/schema";
 import { requireAdmin } from "../../server/auth";
 import { loadContent, saveContent } from "../../server/content";
+import { readJsonBody, RequestBodyTooLargeError } from "../../server/request";
 import { jsonNoStore } from "../../server/response";
 
 export const GET: APIRoute = async (context) => {
@@ -37,8 +41,12 @@ export const PATCH: APIRoute = async (context) => {
   let input: unknown;
 
   try {
-    input = await context.request.json();
-  } catch {
+    input = await readJsonBody(context.request, MAX_CONTENT_DOCUMENT_BYTES);
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      return jsonNoStore({ error: "The draft is too large." }, 413);
+    }
+
     return jsonNoStore({ error: "Invalid JSON request body." }, 400);
   }
 

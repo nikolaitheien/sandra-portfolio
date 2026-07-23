@@ -30,6 +30,12 @@ For every new admin or mutating endpoint:
 
 Never trust browser state, the hidden shortcut, or UI visibility for authorization. `Astro.locals.isAdmin` is populated by server middleware.
 
+The custom Worker entrypoint adds a Content Security Policy, clickjacking
+protection, MIME sniffing protection, a restrictive Permissions Policy,
+same-origin isolation headers, a strict referrer policy, and HSTS to every
+response. Update the CSP deliberately before adding third-party scripts,
+frames, fonts, images, or media.
+
 ## Media upload pipeline
 
 Uploads are authenticated multipart requests to `POST /api/media`.
@@ -45,6 +51,7 @@ Artwork:
 Audio:
 
 - accepts MP3, M4A, WAV, Ogg, FLAC, or WebM up to 50 MB
+- verifies that the leading file signature matches the declared audio type
 - is stored unchanged under a random `audio/*` R2 key
 
 The content document stores only media keys, never binaries or upload URLs. Use `mediaUrl()` to turn a stored key into a public route.
@@ -62,6 +69,15 @@ The content document stores only media keys, never binaries or upload URLs. Use 
 
 Byte ranges are necessary for reliable audio seeking. Range responses bypass Astro route caching and read the requested range from R2.
 
-Random immutable keys mean replacing media creates a new object. Removing or replacing a track does not currently garbage-collect old R2 objects. Do not silently add destructive cleanup without considering references and recovery.
+Random immutable keys mean replacing media creates a new object. A daily
+scheduled cleanup compares the bucket with both `draft` and `published`, stores
+the first unreferenced observation in `media_orphans`, and deletes only objects
+that remain unreferenced for seven days. Re-referencing an object during that
+window clears its orphan marker.
 
 Middleware may cache successful non-range media GETs for one year. Do not reuse a key for different bytes.
+
+Public content URLs do not use query parameters. Requests containing a query
+string are permanently redirected to the clean path before Astro cache lookup,
+which prevents unbounded query-string cache variants. Public HTML uses browser
+revalidation while retaining its separate 24-hour Cloudflare edge TTL.

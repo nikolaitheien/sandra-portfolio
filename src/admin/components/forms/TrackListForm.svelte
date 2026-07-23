@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Track } from "../../../content/schema";
+  import { CONTENT_LIMITS, type Track } from "../../../content/schema";
   import TrackForm from "./TrackForm.svelte";
 
   interface Props {
@@ -102,10 +102,12 @@
     <button
       type="button"
       class="w-full rounded-lg border border-dashed border-amber-300/30 px-4 py-3 text-sm font-medium text-amber-200 transition hover:border-amber-300/60 hover:bg-amber-300/5 disabled:cursor-not-allowed disabled:opacity-50"
-      {disabled}
+      disabled={disabled || tracks.length >= CONTENT_LIMITS.tracks}
       onclick={addTrack}
     >
-      Add track
+      {tracks.length >= CONTENT_LIMITS.tracks
+        ? `Maximum of ${CONTENT_LIMITS.tracks} tracks reached`
+        : "Add track"}
     </button>
   </div>
 </fieldset>

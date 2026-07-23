@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Track } from "../../../content/schema";
+  import { CONTENT_LIMITS, type Track } from "../../../content/schema";
   import MediaUpload from "./MediaUpload.svelte";
 
   interface Props {
@@ -82,6 +82,7 @@
         class="w-full rounded-lg border border-white/10 bg-stone-950 px-3 py-2.5 text-sm text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15"
         type="text"
         value={track.title}
+        maxlength={CONTENT_LIMITS.title}
         {disabled}
         oninput={(event) =>
           onChange({ ...track, title: event.currentTarget.value })}
@@ -96,6 +97,7 @@
       <textarea
         class="min-h-24 w-full resize-y rounded-lg border border-white/10 bg-stone-950 px-3 py-2.5 text-sm text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15"
         value={track.description}
+        maxlength={CONTENT_LIMITS.description}
         {disabled}
         oninput={(event) =>
           onChange({ ...track, description: event.currentTarget.value })}
