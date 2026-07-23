@@ -36,17 +36,15 @@ pnpm exec wrangler d1 migrations apply DB --remote
 
 ## Remaining launch checklist
 
-1. Add the second administrator email to both the Access Allow policy and the
-   comma-separated `ADMIN_EMAILS` value.
-2. Attach the custom domain that will host the public site.
-3. Update the Access application hostname while preserving its `/admin` path,
+1. Attach the custom domain that will host the public site.
+2. Update the Access application hostname while preserving its `/admin` path,
    One-time PIN identity provider, email policy, audience, and 24-hour session.
-4. Replace temporary preview content with the intended launch content.
-5. Verify bindings, SSR, Access authentication, draft isolation, uploads,
+3. Replace temporary preview content with the intended launch content.
+4. Verify bindings, SSR, Access authentication, draft isolation, uploads,
    media byte ranges, publishing, and cache invalidation.
-6. Invoke or observe the scheduled cleanup and confirm that its log reports a
+5. Invoke or observe the scheduled cleanup and confirm that its log reports a
    successful scan.
-7. Complete canonical/social/sitemap metadata against the real origin.
+6. Complete canonical/social/sitemap metadata against the real origin.
 
 Never commit production secrets or assume `.wrangler` resources correspond to remote resources.
 

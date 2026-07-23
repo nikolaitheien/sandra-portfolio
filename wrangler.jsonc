@@ -7,7 +7,7 @@
   "keep_vars": true,
   "vars": {
     "ACCESS_TEAM_DOMAIN": "https://white-tree-326b.cloudflareaccess.com",
-    "ADMIN_EMAILS": "nikolaitheien@gmail.com",
+    "ADMIN_EMAILS": "nikolaitheien@gmail.com,sandra.kivijervi@gmail.com",
     "POLICY_AUD": "a4219d98a62057cd703a3d2d8376c836f9d24fb510137629eec193364a308e8f"
   },
   "assets": {
