@@ -17,22 +17,6 @@ function varyOnCookie(response: Response) {
 export const onRequest = defineMiddleware(async (context, next) => {
   context.locals.isAdmin = await isAdminRequest(context);
 
-  // TEMPORARY diagnostic: pinpointing why admin mode doesn't activate on the
-  // first request after Cloudflare Access login. Remove once root-caused.
-  const cookieHeader = context.request.headers.get("cookie") ?? "";
-  const cookieMatch = cookieHeader.match(/sandra-admin=([^;]+)/);
-  console.log(
-    "[session-debug]",
-    JSON.stringify({
-      path: context.url.pathname,
-      method: context.request.method,
-      hasSessionCookie: Boolean(cookieMatch),
-      cookiePrefix: cookieMatch?.[1]?.slice(0, 8),
-      isAdmin: context.locals.isAdmin,
-      cfRay: context.request.headers.get("cf-ray"),
-    }),
-  );
-
   const response = await next();
   const isMediaResponse = context.url.pathname.startsWith("/media/");
   const cacheableMedia =
