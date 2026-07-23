@@ -1,0 +1,33 @@
+---
+import { env } from "cloudflare:workers";
+import Layout from "../layouts/Layout.astro";
+import { loadContent } from "../server/content";
+
+const content = await loadContent(
+  env.DB,
+  Astro.locals.isAdmin ? "draft" : "published",
+);
+
+Astro.response.status = 404;
+---
+
+<Layout
+  siteTitle={content.hero.title}
+  pageTitle="Page not found"
+  description="This page doesn't exist."
+  contact={content.contact}
+>
+  <header>
+    <h1
+      class="m-0 text-5xl leading-[0.95] font-bold tracking-[-0.055em] sm:text-7xl lg:text-8xl"
+    >
+      404
+    </h1>
+    <p class="mt-6 max-w-2xl text-xl leading-snug text-stone-300 sm:text-2xl">
+      That page doesn't exist.
+      <a class="text-amber-300 underline underline-offset-4 hover:text-amber-200" href="/"
+        >Back to the homepage</a
+      >.
+    </p>
+  </header>
+</Layout>
