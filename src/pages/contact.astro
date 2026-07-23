@@ -1,14 +1,113 @@
 ---
 import { env } from "cloudflare:workers";
 import ContactDetails from "../components/ContactDetails.astro";
+import ContactForm from "../components/ContactForm.astro";
 import Layout from "../layouts/Layout.astro";
+import {
+  ContactFormSchema,
+  isContactFormField,
+} from "../server/contactForm";
 import { loadContent } from "../server/content";
+import { notifyContactSubmission } from "../server/discord";
+import { isSameOriginRequest, jsonNoStore } from "../server/response";
 
 const content = await loadContent(
   env.DB,
   Astro.locals.isAdmin ? "draft" : "published",
 );
 const page = content.pages.contact;
+
+type ContactFormValues = {
+  name: string;
+  phone: string;
+  email: string;
+  description: string;
+};
+
+type ContactFormErrors = Partial<
+  Record<"name" | "phone" | "email" | "description" | "form", string>
+>;
+
+let formStatus: "idle" | "success" | "error" = "idle";
+let formErrors: ContactFormErrors = {};
+let formValues: ContactFormValues = {
+  name: "",
+  phone: "",
+  email: "",
+  description: "",
+};
+let responseStatus = 200;
+
+const wantsJson =
+  Astro.request.headers.get("Accept") === "application/json";
+
+if (Astro.request.method === "POST") {
+  if (!isSameOriginRequest(Astro.request)) {
+    formStatus = "error";
+    formErrors = { form: "Request rejected." };
+    responseStatus = 403;
+  } else {
+    let formData: FormData | undefined;
+
+    try {
+      formData = await Astro.request.formData();
+    } catch (error) {
+      console.error("Failed to parse contact form submission.", error);
+      formStatus = "error";
+      formErrors = { form: "That submission couldn't be read. Please try again." };
+      responseStatus = 400;
+    }
+
+    if (formData) {
+      formValues = {
+        name: String(formData.get("name") ?? ""),
+        phone: String(formData.get("phone") ?? ""),
+        email: String(formData.get("email") ?? ""),
+        description: String(formData.get("description") ?? ""),
+      };
+
+      const honeypot = formData.get("website");
+
+      if (typeof honeypot === "string" && honeypot.length > 0) {
+        formStatus = "success";
+        formValues = { name: "", phone: "", email: "", description: "" };
+      } else {
+        const parsed = ContactFormSchema.safeParse(formValues);
+
+        if (!parsed.success) {
+          formStatus = "error";
+          responseStatus = 422;
+          for (const issue of parsed.error.issues) {
+            const field = issue.path[0];
+            if (isContactFormField(field)) {
+              formErrors[field] = issue.message;
+            }
+          }
+        } else {
+          try {
+            await notifyContactSubmission(env.DISCORD_WEBHOOK_URL, parsed.data);
+            formStatus = "success";
+            formValues = { name: "", phone: "", email: "", description: "" };
+          } catch (error) {
+            console.error("Failed to send contact notification.", error);
+            formStatus = "error";
+            formErrors = {
+              form: "Something went wrong sending your message. Please email us directly instead.",
+            };
+            responseStatus = 502;
+          }
+        }
+      }
+    }
+  }
+
+  if (wantsJson) {
+    return jsonNoStore(
+      { status: formStatus, errors: formErrors, values: formValues },
+      formStatus === "success" ? 200 : responseStatus,
+    );
+  }
+}
 ---
 
 <Layout
@@ -30,5 +129,11 @@ const page = content.pages.contact;
       )
     }
   </header>
-  <ContactDetails contact={content.contact} />
+  <div class="grid gap-16 lg:grid-cols-[minmax(0,1fr)_auto]">
+    <ContactForm values={formValues} errors={formErrors} status={formStatus} />
+    <div>
+      <p class="mb-4 text-sm text-stone-400">Prefer to reach out directly?</p>
+      <ContactDetails contact={content.contact} />
+    </div>
+  </div>
 </Layout>

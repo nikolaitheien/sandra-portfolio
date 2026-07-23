@@ -1,0 +1,281 @@
+---
+import { CONTACT_FORM_LIMITS } from "../server/contactForm";
+
+interface Props {
+  values: {
+    name: string;
+    phone: string;
+    email: string;
+    description: string;
+  };
+  errors: Partial<
+    Record<"name" | "phone" | "email" | "description" | "form", string>
+  >;
+  status: "idle" | "success" | "error";
+}
+
+const { values, errors, status } = Astro.props;
+
+const inputClass =
+  "w-full rounded-lg border border-white/10 bg-stone-950 px-4 py-3 text-base text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15";
+---
+
+<div class="max-w-xl">
+  <div
+    id="contact-form-success"
+    role="status"
+    class:list={[
+      "mb-6 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200",
+      { hidden: status !== "success" },
+    ]}
+  >
+    Thanks — your message is on its way. We'll get back to you soon.
+  </div>
+
+  <div
+    id="contact-form-error"
+    role="alert"
+    class:list={[
+      "mb-6 rounded-lg border border-red-400/30 bg-red-400/10 px-4 py-3 text-sm text-red-200",
+      { hidden: !errors.form },
+    ]}
+  >
+    {
+      errors.form ||
+        "Something went wrong sending your message. Please email us directly instead."
+    }
+  </div>
+
+  <form
+    id="contact-form"
+    method="POST"
+    action="/contact"
+    class:list={["space-y-5", { hidden: status === "success" }]}
+    novalidate
+  >
+    <div class="hidden" aria-hidden="true">
+      <label>
+        Leave this field empty
+        <input type="text" name="website" tabindex="-1" autocomplete="off" />
+      </label>
+    </div>
+
+    <fieldset id="contact-fields" class="group m-0 space-y-5 border-0 p-0">
+      <label class="block group-disabled:opacity-50">
+        <span class="mb-1.5 block text-sm font-medium text-stone-300"
+          >Name</span
+        >
+        <input
+          class={inputClass}
+          type="text"
+          name="name"
+          value={values.name}
+          maxlength={CONTACT_FORM_LIMITS.name}
+          autocomplete="name"
+          required
+          aria-describedby="contact-error-name"
+        />
+        <p
+          id="contact-error-name"
+          class:list={["mt-1.5 text-sm text-red-300", { hidden: !errors.name }]}
+        >
+          {errors.name}
+        </p>
+      </label>
+
+      <label class="block group-disabled:opacity-50">
+        <span class="mb-1.5 block text-sm font-medium text-stone-300"
+          >Phone number</span
+        >
+        <input
+          class={inputClass}
+          type="tel"
+          name="phone"
+          value={values.phone}
+          maxlength={CONTACT_FORM_LIMITS.phone}
+          autocomplete="tel"
+          required
+          aria-describedby="contact-error-phone"
+        />
+        <p
+          id="contact-error-phone"
+          class:list={[
+            "mt-1.5 text-sm text-red-300",
+            { hidden: !errors.phone },
+          ]}
+        >
+          {errors.phone}
+        </p>
+      </label>
+
+      <label class="block group-disabled:opacity-50">
+        <span class="mb-1.5 block text-sm font-medium text-stone-300"
+          >Email</span
+        >
+        <input
+          class={inputClass}
+          type="email"
+          name="email"
+          value={values.email}
+          maxlength={CONTACT_FORM_LIMITS.email}
+          autocomplete="email"
+          required
+          aria-describedby="contact-error-email"
+        />
+        <p
+          id="contact-error-email"
+          class:list={[
+            "mt-1.5 text-sm text-red-300",
+            { hidden: !errors.email },
+          ]}
+        >
+          {errors.email}
+        </p>
+      </label>
+
+      <label class="block group-disabled:opacity-50">
+        <span class="mb-1.5 block text-sm font-medium text-stone-300"
+          >What's the opportunity?</span
+        >
+        <textarea
+          class={inputClass}
+          name="description"
+          rows="5"
+          maxlength={CONTACT_FORM_LIMITS.description}
+          required
+          aria-describedby="contact-error-description"
+        >{values.description}</textarea>
+        <p
+          id="contact-error-description"
+          class:list={[
+            "mt-1.5 text-sm text-red-300",
+            { hidden: !errors.description },
+          ]}
+        >
+          {errors.description}
+        </p>
+      </label>
+
+      <button
+        type="submit"
+        id="contact-submit"
+        class="inline-flex items-center gap-2 rounded-lg border border-amber-300/40 bg-amber-300/10 px-6 py-3 text-sm font-semibold text-amber-200 transition hover:bg-amber-300/20 disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <svg
+          id="contact-submit-spinner"
+          class="hidden h-4 w-4 animate-spin"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <circle
+            class="opacity-25"
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            stroke-width="4"></circle>
+          <path
+            class="opacity-75"
+            fill="currentColor"
+            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+        </svg>
+        <span id="contact-submit-label">Send message</span>
+      </button>
+    </fieldset>
+  </form>
+</div>
+
+<script>
+  const form = document.querySelector("#contact-form");
+  const successBanner = document.querySelector("#contact-form-success");
+  const errorBanner = document.querySelector("#contact-form-error");
+  const fields = document.querySelector("#contact-fields");
+  const submitButton = document.querySelector("#contact-submit");
+  const submitSpinner = document.querySelector("#contact-submit-spinner");
+  const submitLabel = document.querySelector("#contact-submit-label");
+  const fieldNames = ["name", "phone", "email", "description"];
+  let isSubmitting = false;
+
+  if (
+    form instanceof HTMLFormElement &&
+    successBanner instanceof HTMLElement &&
+    errorBanner instanceof HTMLElement &&
+    fields instanceof HTMLFieldSetElement &&
+    submitButton instanceof HTMLButtonElement &&
+    submitSpinner instanceof HTMLElement &&
+    submitLabel instanceof HTMLElement
+  ) {
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      if (isSubmitting) {
+        return;
+      }
+
+      // Read the fields before disabling anything — disabled form
+      // controls are excluded from FormData entirely.
+      const formData = new FormData(form);
+
+      isSubmitting = true;
+      fields.disabled = true;
+      form.setAttribute("aria-busy", "true");
+      submitSpinner.classList.remove("hidden");
+      submitLabel.textContent = "Sending…";
+
+      errorBanner.classList.add("hidden");
+      for (const field of fieldNames) {
+        const errorEl = document.querySelector(`#contact-error-${field}`);
+        if (errorEl instanceof HTMLElement) {
+          errorEl.textContent = "";
+          errorEl.classList.add("hidden");
+        }
+      }
+
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          headers: { Accept: "application/json" },
+          body: formData,
+        });
+        const result = (await response.json()) as {
+          status?: string;
+          errors?: Record<string, string>;
+        };
+
+        if (result.status === "success") {
+          form.classList.add("hidden");
+          successBanner.classList.remove("hidden");
+        } else {
+          let hasFieldError = false;
+          const fieldErrors = result.errors ?? {};
+          for (const field of fieldNames) {
+            const message = fieldErrors[field];
+            const errorEl = document.querySelector(`#contact-error-${field}`);
+            if (errorEl instanceof HTMLElement && typeof message === "string") {
+              errorEl.textContent = message;
+              errorEl.classList.remove("hidden");
+              hasFieldError = true;
+            }
+          }
+          errorBanner.textContent =
+            fieldErrors.form ||
+            (hasFieldError
+              ? "Please fix the highlighted fields and try again."
+              : "Something went wrong sending your message. Please email us directly instead.");
+          errorBanner.classList.remove("hidden");
+        }
+      } catch {
+        errorBanner.textContent =
+          "Something went wrong sending your message. Please email us directly instead.";
+        errorBanner.classList.remove("hidden");
+      } finally {
+        isSubmitting = false;
+        fields.disabled = false;
+        form.removeAttribute("aria-busy");
+        submitSpinner.classList.add("hidden");
+        submitLabel.textContent = "Send message";
+      }
+    });
+  }
+</script>

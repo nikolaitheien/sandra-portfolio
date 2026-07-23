@@ -45,6 +45,16 @@ pnpm exec wrangler d1 migrations apply DB --remote
 5. Invoke or observe the scheduled cleanup and confirm that its log reports a
    successful scan.
 6. Complete canonical/social/sitemap metadata against the real origin.
+7. Set the production Discord webhook secret:
+   `wrangler secret put DISCORD_WEBHOOK_URL` (never a `vars` entry —
+   holding the URL is enough to post messages, so it's a credential, not
+   config).
+8. Currently set to a test webhook. When Sandra is ready to start
+   receiving contact-form notifications herself, she creates her own
+   (ideally private) server + channel + webhook, and whoever holds that
+   URL runs `wrangler secret put DISCORD_WEBHOOK_URL` again with her
+   value. Rotate (regenerate) a webhook immediately if its URL is ever
+   exposed publicly, since anyone holding it can post into that channel.
 
 Never commit production secrets or assume `.wrangler` resources correspond to remote resources.
 

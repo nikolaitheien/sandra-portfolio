@@ -58,6 +58,29 @@ same-origin isolation headers, a strict referrer policy, and HSTS to every
 response. Update the CSP deliberately before adding third-party scripts,
 frames, fonts, images, or media.
 
+## Public contact form
+
+`src/pages/contact.astro` handles its own `POST` inline (no separate API
+route, no `requireAdmin`) — it is intentionally the one unauthenticated
+mutating endpoint in the app. It still applies the same discipline as
+protected routes minus authentication: `isSameOriginRequest` rejects
+cross-origin submissions (on top of Astro's own built-in form CSRF check),
+a hidden honeypot field silently no-ops instead of erroring for bot
+traffic, and input is validated with the `ContactFormSchema` Zod schema
+in `src/server/contactForm.ts` before anything is sent.
+
+A request with `Accept: application/json` gets a JSON response (used by
+the form's progressive-enhancement script); anything else gets the full
+page re-rendered with the same state, so the form still works with
+JavaScript disabled. Submissions notify via a Discord webhook
+(`src/server/discord.ts`), not email — a plain `fetch()` POST to a
+per-channel webhook URL, no bot or OAuth involved. The URL is treated as
+a credential (`DISCORD_WEBHOOK_URL`, see `docs/deployment.md`) since
+anyone holding it can post into that channel, though it grants no read
+access to it. A failed send is caught, logged server-side, and shown to
+the visitor as a generic message; the
+mailto link in `ContactDetails.astro` remains as a fallback regardless.
+
 ## Media upload pipeline
 
 Uploads are authenticated multipart requests to `POST /api/media`.
