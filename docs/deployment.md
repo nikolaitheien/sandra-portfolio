@@ -1,0 +1,49 @@
+# Deployment and remaining work
+
+## Remaining product work
+
+The core application architecture is complete. Main remaining areas:
+
+- final visual/UI design across the public site and CMS
+- the cassette-player Svelte island and interaction design
+- accessibility review and keyboard/screen-reader testing
+- centralized SEO polish: canonical URL, Open Graph, structured data, sitemap, and robots policy
+- production Cloudflare provisioning and deployment
+
+Preserve the existing SSR/CMS/cache architecture while completing these areas.
+
+## Production deployment checklist
+
+Production resources have not been provisioned. Consult current Astro Cloudflare adapter and Wrangler documentation before deployment.
+
+1. Authenticate Wrangler with the intended Cloudflare account.
+2. Provision the production D1 database, R2 bucket, and KV namespace through the current supported flow.
+3. Record real resource metadata in `wrangler.jsonc`; never add placeholder IDs.
+4. Regenerate binding types if configuration changed.
+5. Apply all D1 migrations remotely.
+6. Initialize production `draft` and `published` deliberately. Never run `seeds/local.sql` remotely.
+7. Generate a strong production password hash with `pnpm auth:hash-password`.
+8. Set `ADMIN_PASSWORD_HASH` as an encrypted Worker secret.
+9. Build and deploy the Worker/assets.
+10. Verify bindings, SSR, authentication, draft isolation, uploads, media byte ranges, publishing, and cache invalidation.
+11. Attach the custom domain.
+12. Complete canonical/social/sitemap metadata against the real origin.
+
+Never commit production secrets or assume `.wrangler` resources correspond to remote resources.
+
+## Production verification
+
+Verify at least:
+
+- anonymous pages contain published content in their initial HTML
+- login requires the production password and creates the KV-backed session
+- authenticated pages are no-store and show only draft content
+- logging out returns to published content
+- uploads reach the correct R2 bucket and artwork is optimized
+- audio supports HEAD, ETag, and byte-range requests
+- publishing updates D1 and invalidates `/`, `/tracks`, and `/contact`
+- a subsequent anonymous request receives the new published content
+- static assets and public SSR responses have the intended cache headers
+- no `.dev.vars`, local seed data, or local resource identifiers were deployed
+
+Actual Cloudflare edge behavior cannot be proven by `astro dev`; test it on the deployed Worker.
