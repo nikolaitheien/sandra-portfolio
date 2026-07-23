@@ -21,10 +21,7 @@ minimal preview content have been applied.
 
 Cloudflare Access must target only `/admin`. Public portfolio routes remain
 anonymous, while `/admin` validates Access and creates the application's
-R2-backed session (R2 is used instead of KV because it is strongly
-consistent for read-after-write, avoiding a race where a freshly created
-session was invisible to the next request if it landed on a different
-Cloudflare colo). The Access and application sessions both last 24 hours.
+KV-backed session. The Access and application sessions both last 24 hours.
 
 Cloudflare Workers Builds deploys pushes to `main` from the GitHub repository.
 The build command is `pnpm build` and the deploy command is

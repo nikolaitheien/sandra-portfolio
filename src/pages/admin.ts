@@ -132,6 +132,16 @@ export const GET: APIRoute = async (context) => {
 
   await startAdminSession(context.session, email);
 
+  // TEMPORARY diagnostic: see middleware.ts. Remove once root-caused.
+  console.log(
+    "[session-debug] created session",
+    JSON.stringify({
+      sessionIdPrefix: context.session?.sessionID?.slice(0, 8),
+      destination,
+      cfRay: context.request.headers.get("cf-ray"),
+    }),
+  );
+
   if (context.cache.enabled) {
     try {
       for (const path of PUBLIC_CONTENT_PATHS) {
