@@ -10,7 +10,11 @@
     "**/.astro": true,
     "**/.wrangler": true,
     "**/dist": true,
-    "**/.superpowers": true
+    "**/.superpowers": true,
+    "**/.claude": true,
+    "**/.agents": true,
+    "pnpm-lock.yaml": true,
+    "worker-configuration.d.ts": true
   },
   "files.associations": {
     "*.css": "tailwindcss"
