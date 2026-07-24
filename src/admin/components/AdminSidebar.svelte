@@ -6,6 +6,7 @@
   import { validateDraft } from "../validation";
   import AboutForm from "./forms/AboutForm.svelte";
   import ContactForm from "./forms/ContactForm.svelte";
+  import FeaturedTracksForm from "./forms/FeaturedTracksForm.svelte";
   import HeroForm from "./forms/HeroForm.svelte";
   import PageIntroForm from "./forms/PageIntroForm.svelte";
   import TrackListForm from "./forms/TrackListForm.svelte";
@@ -247,6 +248,16 @@
             disabled={operation === "saving"}
             onChange={(hero) => {
               if (draft) draft.hero = hero;
+              changed();
+            }}
+            onCommit={() => void queueSave()}
+          />
+
+          <FeaturedTracksForm
+            tracks={draft.tracks}
+            disabled={operation === "saving"}
+            onChange={(tracks) => {
+              if (draft) draft.tracks = tracks;
               changed();
             }}
             onCommit={() => void queueSave()}
