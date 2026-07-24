@@ -1,0 +1,142 @@
+---
+import { env } from "cloudflare:workers";
+import Layout from "../layouts/Layout.astro";
+import { loadContent } from "../server/content";
+
+const content = await loadContent(
+  env.DB,
+  Astro.locals.isAdmin ? "draft" : "published",
+);
+
+const siteTitle = content.hero.title;
+const contactEmail = content.contact.email;
+const lastUpdated = "July 24, 2026";
+---
+
+<Layout
+  siteTitle={siteTitle}
+  pageTitle="Privacy Policy"
+  description={`How ${siteTitle} collects, uses, and protects your information.`}
+  contact={content.contact}
+>
+  <header class="mb-12 md:mb-20 lg:mb-24">
+    <h1
+      class="m-0 text-5xl leading-[0.95] font-bold tracking-[-0.055em] sm:text-7xl lg:text-8xl"
+    >
+      Privacy Policy
+    </h1>
+    <p class="mt-6 max-w-2xl text-xl leading-snug text-stone-300 sm:text-2xl">
+      Last updated {lastUpdated}.
+    </p>
+  </header>
+
+  <div class="max-w-3xl space-y-12 text-stone-300">
+    <section>
+      <p>
+        This policy explains what information {siteTitle} ("we", "us")
+        collects through this website, how it's used, and who it's shared
+        with. This site is a personal/artist portfolio, so the amount of data
+        involved is small and we try to keep it that way.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="text-2xl font-bold tracking-tight text-white">
+        Contact form
+      </h2>
+      <p class="mt-4">
+        When you submit the contact form, we collect the name, phone number,
+        email address, and message you provide. That information is sent
+        directly to a private Discord channel we use to receive inquiries —
+        it is not stored in our own database. We use it only to respond to
+        you, and it's retained for as long as that Discord message exists,
+        subject to Discord's own retention and privacy practices.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="text-2xl font-bold tracking-tight text-white">
+        Bot protection
+      </h2>
+      <p class="mt-4">
+        The contact form is protected by Cloudflare Turnstile, a challenge
+        that helps us tell people apart from bots without a traditional
+        CAPTCHA. Turnstile may set cookies and process technical information
+        such as your IP address to make that determination. It's operated by
+        Cloudflare — see their{" "}
+        <a
+          class="text-amber-300 underline underline-offset-4 hover:text-amber-200"
+          href="https://www.cloudflare.com/privacypolicy/"
+          >privacy policy</a
+        > for details.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="text-2xl font-bold tracking-tight text-white">
+        Hosting and server logs
+      </h2>
+      <p class="mt-4">
+        This site is hosted on Cloudflare's network. Like most web hosts,
+        Cloudflare processes standard connection information (such as IP
+        address, browser type, and request timing) to serve pages and
+        protect against abuse.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="text-2xl font-bold tracking-tight text-white">Analytics</h2>
+      <p class="mt-4">
+        We use Cloudflare Web Analytics to get a general sense of how many
+        people visit and which pages they look at. It's cookieless and
+        doesn't track you across other sites or build a profile of you — it
+        only gives us aggregate numbers (like page views and rough
+        location/device info) that help us understand what's working and
+        improve the site. See{" "}
+        <a
+          class="text-amber-300 underline underline-offset-4 hover:text-amber-200"
+          href="https://www.cloudflare.com/web-analytics/"
+          >Cloudflare Web Analytics</a
+        > for more on how it works.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="text-2xl font-bold tracking-tight text-white">Cookies</h2>
+      <p class="mt-4">
+        Aside from cookies set by Cloudflare Turnstile on the contact page,
+        this site does not use cookies to track visitors.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="text-2xl font-bold tracking-tight text-white">Your rights</h2>
+      <p class="mt-4">
+        You can ask us what information we have about you, or ask us to
+        delete it, at any time — just reach out using the contact
+        information below.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="text-2xl font-bold tracking-tight text-white">
+        Changes to this policy
+      </h2>
+      <p class="mt-4">
+        If how we handle data changes, we'll update this page and revise the
+        date above.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="text-2xl font-bold tracking-tight text-white">Contact</h2>
+      <p class="mt-4">
+        Questions about this policy? Email{" "}
+        <a
+          class="text-amber-300 underline underline-offset-4 hover:text-amber-200"
+          href={`mailto:${contactEmail}`}>{contactEmail}</a
+        >.
+      </p>
+    </section>
+  </div>
+</Layout>

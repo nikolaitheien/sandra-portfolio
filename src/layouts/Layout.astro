@@ -98,6 +98,14 @@ const navigation = [
         class="mx-auto flex min-h-24 w-full max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-white/10 px-4 py-8 text-stone-500"
       >
         <p class="m-0">&copy; {new Date().getFullYear()} {siteTitle}</p>
+        <a
+          href="/privacy"
+          class:list={[
+            "text-stone-500 no-underline transition-colors hover:text-amber-300",
+            { "text-white": currentPath === "/privacy" },
+          ]}
+          >Privacy Policy</a
+        >
         {
           contact && (
             <ul class="m-0 flex list-none flex-wrap items-center gap-4 p-0">

@@ -1,4 +1,9 @@
-export const PUBLIC_CONTENT_PATHS = ["/", "/tracks", "/contact"] as const;
+export const PUBLIC_CONTENT_PATHS = [
+  "/",
+  "/tracks",
+  "/contact",
+  "/privacy",
+] as const;
 
 const publicContentPaths = new Set<string>(PUBLIC_CONTENT_PATHS);
 
