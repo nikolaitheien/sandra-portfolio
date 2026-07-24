@@ -9,6 +9,9 @@
   --color-subtle: oklch(0.6 0.015 55);
   --color-accent: oklch(0.7 0.18 35);
   --color-accent-hover: oklch(0.78 0.15 38);
+  --color-chassis: oklch(0.34 0.045 35);
+  --color-chassis-shadow: oklch(0.24 0.035 35);
+  --color-vinyl: oklch(0.15 0.006 50);
 
   --font-display:
     "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
@@ -22,4 +25,25 @@
 
 @utility animate-spin-slow {
   animation: turntable-spin 1.8s linear infinite;
+}
+
+/*
+ * @thisux/sveltednd ships a "drop position indicator" feature meant for
+ * sortable lists: a blue bar placed on whichever element it computes as
+ * the insertion point. Our drop zones (the platter, the tray) are
+ * single-slot, not sortable lists, so this is unused — hide the bar itself.
+ *
+ * Note: the library also force-sets `position: relative` on whatever
+ * element it targets. We deliberately do NOT neutralize that here (e.g.
+ * via `position: unset !important`) — doing so would just as easily stomp
+ * a targeted element's own `position: absolute`, which is exactly the bug
+ * this was meant to fix. Instead, elements that must stay absolutely
+ * positioned (like the tonearm) are kept out of reach of this indicator by
+ * DOM structure — see the comment in Turntable.svelte.
+ */
+.drop-before::before,
+.drop-after::after,
+.drop-left::before,
+.drop-right::after {
+  display: none !important;
 }

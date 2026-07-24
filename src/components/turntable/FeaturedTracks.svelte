@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { type DragDropState, droppable } from "@thisux/sveltednd";
   import type { Track } from "../../content/schema";
   import { mediaUrl } from "../../media";
-  import Deck from "./Deck.svelte";
   import Record from "./Record.svelte";
   import { selectFeaturedTracks } from "./selectFeatured";
+  import Turntable from "./Turntable.svelte";
 
   interface Props {
     tracks: Track[];
@@ -17,11 +18,13 @@
   let isPlaying = $state(false);
   let volume = $state(0.8);
   let prefersReducedMotion = $state(false);
-  let platterEl = $state<HTMLElement>();
   let audioEl: HTMLAudioElement | undefined = $state();
 
   const loadedTrack = $derived(
     featuredTracks.find((track) => track.id === loadedTrackId) ?? null,
+  );
+  const trayTracks = $derived(
+    featuredTracks.filter((track) => track.id !== loadedTrackId),
   );
 
   $effect(() => {
@@ -69,6 +72,12 @@
       audioEl.play().catch(() => {});
     }
   }
+
+  function handleTrayDrop(state: DragDropState<Track>) {
+    if (state.draggedItem && state.draggedItem.id === loadedTrackId) {
+      loadedTrackId = null;
+    }
+  }
 </script>
 
 {#if featuredTracks.length > 0}
@@ -86,25 +95,27 @@
     <div
       class="flex flex-col items-center gap-10 sm:flex-row sm:items-end sm:justify-center"
     >
-      <Deck
+      <Turntable
         {loadedTrack}
         {isPlaying}
         {volume}
         {prefersReducedMotion}
-        bind:platterEl
         onTogglePlay={togglePlay}
         onVolumeChange={(value) => (volume = value)}
+        onDropTrack={loadTrack}
       />
 
-      <div class="flex gap-3">
-        {#each featuredTracks as track (track.id)}
-          <Record
-            {track}
-            isLoaded={track.id === loadedTrackId}
-            getDropZoneRect={() => platterEl?.getBoundingClientRect() ?? null}
-            onLoad={loadTrack}
-          />
+      <div
+        class="flex min-h-28 items-center gap-3"
+        use:droppable={{ container: "tray", callbacks: { onDrop: handleTrayDrop } }}
+      >
+        {#each trayTracks as track (track.id)}
+          <Record {track} {prefersReducedMotion} onLoad={loadTrack} />
         {/each}
+
+        {#if trayTracks.length === 0}
+          <p class="text-xs text-subtle">All records are loaded</p>
+        {/if}
       </div>
     </div>
 
