@@ -1,3 +1,11 @@
+// Astro's dev server (Vite) and its client-hydration bootstrap both rely on
+// inline <script> tags with no nonce/hash. Astro's own CSP hashing feature
+// explicitly doesn't run in `astro dev` (only `build`/`preview`), so a strict
+// script-src blocks every island from hydrating in dev. Relax only in dev.
+const SCRIPT_SOURCES = import.meta.env.DEV
+  ? "'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com"
+  : "'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com";
+
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -9,7 +17,7 @@ const CONTENT_SECURITY_POLICY = [
   "img-src 'self' data:",
   "media-src 'self'",
   "object-src 'none'",
-  "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
+  `script-src ${SCRIPT_SOURCES}`,
   "style-src 'self' 'unsafe-inline'",
 ].join("; ");
 
