@@ -9,7 +9,8 @@
     "**/node_modules": true,
     "**/.astro": true,
     "**/.wrangler": true,
-    "**/dist": true
+    "**/dist": true,
+    "**/.superpowers": true
   },
   "files.associations": {
     "*.css": "tailwindcss"
