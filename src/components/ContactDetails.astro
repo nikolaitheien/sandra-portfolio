@@ -15,7 +15,7 @@ const { contact } = Astro.props;
     class="flex w-fit items-center gap-3 text-2xl underline underline-offset-4 sm:text-4xl lg:text-5xl"
     href={`mailto:${contact.email}`}
   >
-    <Icon name="mail" class="size-6 shrink-0 text-amber-300 sm:size-8" />
+    <Icon name="mail" class="size-6 shrink-0 text-accent sm:size-8" />
     {contact.email}
   </a>
   {
@@ -24,7 +24,7 @@ const { contact } = Astro.props;
         {contact.links.map((link) => (
           <li>
             <a
-              class="flex items-center gap-2 text-stone-300 underline underline-offset-4 hover:text-white"
+              class="flex items-center gap-2 text-muted underline underline-offset-4 hover:text-foreground"
               href={link.url}
             >
               <Icon name={iconForLink(link.url)} class="size-4 shrink-0" />

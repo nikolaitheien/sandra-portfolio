@@ -137,13 +137,13 @@ if (Astro.request.method === "POST") {
 >
   <header class="mb-12 md:mb-20 lg:mb-24">
     <h1
-      class="m-0 text-5xl leading-[0.95] font-bold tracking-[-0.055em] sm:text-7xl lg:text-8xl"
+      class="m-0 font-display text-5xl leading-[0.95] font-bold tracking-[-0.055em] sm:text-7xl lg:text-8xl"
     >
       {page.title}
     </h1>
     {
       page.description && (
-        <p class="mt-6 max-w-2xl text-xl leading-snug text-stone-300 sm:text-2xl">
+        <p class="mt-6 max-w-2xl text-xl leading-snug text-muted sm:text-2xl">
           {page.description}
         </p>
       )
@@ -157,7 +157,7 @@ if (Astro.request.method === "POST") {
       turnstileSiteKey={env.TURNSTILE_SITE_KEY}
     />
     <div>
-      <p class="mb-4 text-sm text-stone-400">Prefer to reach out directly?</p>
+      <p class="mb-4 text-sm text-subtle">Prefer to reach out directly?</p>
       <ContactDetails contact={content.contact} />
     </div>
   </div>

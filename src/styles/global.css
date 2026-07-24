@@ -1,1 +1,15 @@
 @import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+
+@theme {
+  --color-background: oklch(0.15 0.008 50);
+  --color-surface: oklch(0.19 0.008 50);
+  --color-foreground: oklch(0.97 0.002 50);
+  --color-muted: oklch(0.83 0.01 55);
+  --color-subtle: oklch(0.6 0.015 55);
+  --color-accent: oklch(0.7 0.18 35);
+  --color-accent-hover: oklch(0.78 0.15 38);
+
+  --font-display:
+    "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+}

@@ -20,11 +20,13 @@ const tracks = [...Astro.props.tracks].sort((a, b) => a.order - b.order);
             width="320"
             height="320"
             loading="lazy"
-            class="aspect-square w-full bg-stone-900 object-cover"
+            class="aspect-square w-full bg-surface object-cover"
           />
           <div>
-            <h2 class="mb-4 text-2xl font-semibold">{track.title}</h2>
-            <p class="text-lg leading-8 text-stone-300">{track.description}</p>
+            <h2 class="mb-4 font-display text-2xl font-semibold">
+              {track.title}
+            </h2>
+            <p class="text-lg leading-8 text-muted">{track.description}</p>
             {/* biome-ignore lint/a11y/useMediaCaption: Published music does not have a separate captions track. */}
             <audio
               class="mt-4 w-full"
@@ -39,7 +41,7 @@ const tracks = [...Astro.props.tracks].sort((a, b) => a.order - b.order);
       ))}
     </ol>
   ) : (
-    <p class="text-lg leading-8 text-stone-300">
+    <p class="text-lg leading-8 text-muted">
       No tracks have been published yet.
     </p>
   )

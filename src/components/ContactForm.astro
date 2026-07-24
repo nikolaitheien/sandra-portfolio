@@ -19,7 +19,7 @@ interface Props {
 const { values, errors, status, turnstileSiteKey } = Astro.props;
 
 const inputClass =
-  "w-full rounded-lg border border-white/10 bg-stone-950 px-4 py-3 text-base text-white transition outline-none focus:border-amber-300 focus:ring-2 focus:ring-amber-300/15";
+  "w-full rounded-lg border border-white/10 bg-surface px-4 py-3 text-base text-foreground transition outline-none focus:border-accent focus:ring-2 focus:ring-accent/15";
 ---
 
 <script
@@ -74,7 +74,7 @@ const inputClass =
 
     <fieldset id="contact-fields" class="group m-0 space-y-5 border-0 p-0">
       <label class="block group-disabled:opacity-50">
-        <span class="mb-1.5 block text-sm font-medium text-stone-300"
+        <span class="mb-1.5 block text-sm font-medium text-muted"
           >Name</span
         >
         <input
@@ -96,7 +96,7 @@ const inputClass =
       </label>
 
       <label class="block group-disabled:opacity-50">
-        <span class="mb-1.5 block text-sm font-medium text-stone-300"
+        <span class="mb-1.5 block text-sm font-medium text-muted"
           >Phone number</span
         >
         <input
@@ -121,7 +121,7 @@ const inputClass =
       </label>
 
       <label class="block group-disabled:opacity-50">
-        <span class="mb-1.5 block text-sm font-medium text-stone-300"
+        <span class="mb-1.5 block text-sm font-medium text-muted"
           >Email</span
         >
         <input
@@ -146,7 +146,7 @@ const inputClass =
       </label>
 
       <label class="block group-disabled:opacity-50">
-        <span class="mb-1.5 block text-sm font-medium text-stone-300"
+        <span class="mb-1.5 block text-sm font-medium text-muted"
           >What's the opportunity?</span
         >
         <textarea
@@ -178,7 +178,7 @@ const inputClass =
       <button
         type="submit"
         id="contact-submit"
-        class="inline-flex items-center gap-2 rounded-lg border border-amber-300/40 bg-amber-300/10 px-6 py-3 text-sm font-semibold text-amber-200 transition hover:bg-amber-300/20 disabled:cursor-not-allowed disabled:opacity-60"
+        class="inline-flex items-center gap-2 rounded-lg border border-accent/40 bg-accent/10 px-6 py-3 text-sm font-semibold text-accent-hover transition hover:bg-accent/20 disabled:cursor-not-allowed disabled:opacity-60"
       >
         <Icon
           id="contact-submit-spinner"

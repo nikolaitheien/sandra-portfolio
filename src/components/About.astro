@@ -12,8 +12,8 @@ const { about } = Astro.props;
   class="max-w-3xl border-t border-white/10 pt-12"
   aria-labelledby="about-heading"
 >
-  <h2 class="mb-4 text-2xl font-semibold" id="about-heading">
+  <h2 class="mb-4 font-display text-2xl font-semibold" id="about-heading">
     {about.title}
   </h2>
-  <p class="text-lg leading-8 text-stone-300">{about.body}</p>
+  <p class="text-lg leading-8 text-muted">{about.body}</p>
 </section>

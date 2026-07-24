@@ -10,5 +10,8 @@
     "**/.astro": true,
     "**/.wrangler": true,
     "**/dist": true
+  },
+  "files.associations": {
+    "*.css": "tailwindcss"
   }
 }
