@@ -82,7 +82,7 @@
 
     if (dragging && overDropZone) {
       onLoad(track);
-    } else if (!dragging && !moved) {
+    } else if (!moved) {
       onLoad(track);
     }
 
