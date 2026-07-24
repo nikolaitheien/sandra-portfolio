@@ -90,6 +90,22 @@
       />
     </label>
 
+    <label class="flex items-center gap-2">
+      <input
+        class="h-4 w-4 rounded border-white/10 bg-stone-950 text-amber-300 focus:ring-2 focus:ring-amber-300/40"
+        type="checkbox"
+        checked={track.featured}
+        {disabled}
+        onchange={(event) => {
+          onChange({ ...track, featured: event.currentTarget.checked });
+          onCommit();
+        }}
+      />
+      <span class="text-xs font-medium text-stone-300">
+        Featured on homepage
+      </span>
+    </label>
+
     <label class="block">
       <span class="mb-1.5 block text-xs font-medium text-stone-300"
         >Description</span
