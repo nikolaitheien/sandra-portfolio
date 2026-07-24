@@ -27,6 +27,7 @@
           audioKey: "",
           artworkKey: "",
           order: orderedTracks.length,
+          featured: false,
         },
       ]),
     );
