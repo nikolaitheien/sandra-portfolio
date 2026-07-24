@@ -10,7 +10,6 @@
     "**/.astro": true,
     "**/.wrangler": true,
     "**/dist": true,
-    "**/.superpowers": true,
     "**/.claude": true,
     "**/.agents": true,
     "pnpm-lock.yaml": true,
