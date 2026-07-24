@@ -13,3 +13,13 @@
   --font-display:
     "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
 }
+
+@keyframes turntable-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@utility animate-spin-slow {
+  animation: turntable-spin 1.8s linear infinite;
+}
