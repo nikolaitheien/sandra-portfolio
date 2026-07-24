@@ -49,6 +49,35 @@ export default defineConfig({
     provider: cacheCloudflare(),
   },
 
+  // Governs script-src/style-src via an auto-generated <meta> CSP tag with
+  // per-build hashes for Astro's own bundled scripts/styles (including the
+  // client-hydration bootstrap that client:* directives need — without
+  // this, no Svelte island hydrates in production). Doesn't run under
+  // `astro dev` (build/preview only); see src/server/security.ts for the
+  // dev-mode equivalent and why the header CSP leaves these two directives
+  // out entirely in production.
+  security: {
+    csp: {
+      scriptDirective: {
+        resources: [
+          "'self'",
+          "https://challenges.cloudflare.com",
+          "https://static.cloudflareinsights.com",
+        ],
+      },
+      styleDirective: {
+        resources: [
+          "'self'",
+          // Svelte sets reactive inline `style="..."` attributes via JS at
+          // runtime (e.g. the turntable's tonearm rotation) — those can't
+          // have a fixed hash, so style-src-attr needs unsafe-inline.
+          // style-src-elem (actual <style> tags) stays hash-restricted.
+          { resource: "'unsafe-inline'", kind: "attribute" },
+        ],
+      },
+    },
+  },
+
   vite: {
     plugins: [tailwindcss()],
   },

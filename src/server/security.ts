@@ -1,13 +1,10 @@
-// Astro's dev server (Vite) and its client-hydration bootstrap both rely on
-// inline <script> tags with no nonce/hash. Astro's own CSP hashing feature
-// explicitly doesn't run in `astro dev` (only `build`/`preview`), so a strict
-// script-src blocks every island from hydrating in dev. Relax only in dev.
-const SCRIPT_SOURCES = import.meta.env.DEV
-  ? "'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com"
-  : "'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com";
+const isDev = import.meta.env.DEV;
 
-const CONTENT_SECURITY_POLICY = [
-  "default-src 'self'",
+// Directives unrelated to script-src/style-src. In production those two are
+// governed by Astro's own CSP header (security.csp in astro.config.mjs) —
+// see the comment in withSecurityHeaders for why this list gets merged into
+// that header rather than replacing it.
+const BASE_DIRECTIVES = [
   "base-uri 'self'",
   "connect-src 'self' https://cloudflareinsights.com",
   "font-src 'self'",
@@ -15,19 +12,41 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
   "frame-src https://challenges.cloudflare.com",
   "img-src 'self' data:",
+  "manifest-src 'none'",
   "media-src 'self'",
   "object-src 'none'",
-  `script-src ${SCRIPT_SOURCES}`,
+  "worker-src 'none'",
+];
+
+// `astro dev` doesn't run the security.csp feature at all (build/preview
+// only) and needs inline scripts for Vite's HMR client regardless, so dev
+// gets its own fully self-contained, permissive policy.
+const DEV_CONTENT_SECURITY_POLICY = [
+  ...BASE_DIRECTIVES,
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
 ].join("; ");
 
 export function withSecurityHeaders(response: Response) {
   const securedResponse = new Response(response.body, response);
 
-  securedResponse.headers.set(
-    "Content-Security-Policy",
-    CONTENT_SECURITY_POLICY,
-  );
+  // In production, @astrojs/cloudflare has Astro deliver its own
+  // Content-Security-Policy header for SSR routes (security.csp in
+  // astro.config.mjs), containing script-src/style-src with correct
+  // per-build hashes for Astro's bundled scripts — including the
+  // client-hydration bootstrap every client:* directive needs. Overwriting
+  // that header instead of merging our own directives into it strips those
+  // hashes and silently breaks hydration in production (the bug this
+  // fixes) — so append to whatever Astro already set rather than replacing.
+  const existingCsp = securedResponse.headers
+    .get("Content-Security-Policy")
+    ?.replace(/;\s*$/, "");
+  const contentSecurityPolicy = isDev
+    ? DEV_CONTENT_SECURITY_POLICY
+    : [existingCsp, ...BASE_DIRECTIVES].filter(Boolean).join("; ");
+
+  securedResponse.headers.set("Content-Security-Policy", contentSecurityPolicy);
   securedResponse.headers.set("Cross-Origin-Opener-Policy", "same-origin");
   securedResponse.headers.set("Cross-Origin-Resource-Policy", "same-origin");
   securedResponse.headers.set(
