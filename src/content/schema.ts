@@ -41,6 +41,7 @@ export const TrackSchema = z
     audioKey: mediaKey("audio"),
     artworkKey: mediaKey("artwork"),
     order: z.number().int().nonnegative(),
+    featured: z.boolean().default(false),
   })
   .strict();
 

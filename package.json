@@ -15,6 +15,7 @@
     "check:write": "biome check --write .",
     "format": "biome format --write .",
     "lint": "biome lint .",
+    "test": "vitest run",
     "generate-types": "wrangler types",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "db:seed:local": "wrangler d1 execute DB --local --file=./seeds/local.sql"
@@ -35,6 +36,7 @@
     "@types/node": "24.13.3",
     "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
+    "vitest": "^4.1.10",
     "wrangler": "^4.113.0"
   }
 }
